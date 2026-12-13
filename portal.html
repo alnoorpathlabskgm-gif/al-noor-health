@@ -1,28 +1,357 @@
 &lt;!doctype html&gt;
-&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;AL NOOR LAB | Staff Portal&lt;/title&gt;&lt;style&gt;
-:root{--navy:#10374e;--teal:#07877f;--bg:#f2f7f9;--line:#dce7eb}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#17384a;font:15px Arial,sans-serif}header{background:var(--navy);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}main{max-width:1200px;margin:auto;padding:22px}.panel,.tile{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:16px}.hidden{display:none!important}input,select,textarea,button{font:inherit;padding:11px;border:1px solid #cbd9df;border-radius:8px;width:100%;margin:5px 0}button{background:var(--teal);color:#fff;border:0;font-weight:700;cursor:pointer}button.secondary{background:#e8f1f3;color:var(--navy)}.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.nav button{width:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.muted{color:#617985;font-size:13px}.status{padding:10px;background:#e8f5f2;border-radius:8px;margin:8px 0;white-space:pre-wrap}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f3f7f8}.tablewrap{overflow:auto}.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}h2{margin-top:0}label{font-size:13px;font-weight:700}#login{max-width:420px;margin:8vh auto}.danger{background:#fff3ed;color:#8b361f;padding:10px;border-radius:8px}@media(max-width:600px){main{padding:12px}header{padding:14px}}
-&lt;/style&gt;&lt;script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"&gt;&lt;/script&gt;&lt;/head&gt;&lt;body&gt;
-&lt;header&gt;&lt;div&gt;&lt;b&gt;AL NOOR PATH LABS KULGAM&lt;/b&gt;&lt;div class="muted" style="color:#c7dce3"&gt;Secure staff portal&lt;/div&gt;&lt;/div&gt;&lt;button id="logout" class="secondary hidden" style="width:auto" onclick="signOut()"&gt;Sign out&lt;/button&gt;&lt;/header&gt;
-&lt;main&gt;&lt;section id="login" class="panel"&gt;&lt;h2&gt;Staff login&lt;/h2&gt;&lt;p class="muted"&gt;Only authorised laboratory staff can access patient records.&lt;/p&gt;&lt;label&gt;Email&lt;/label&gt;&lt;input id="email" type="email" autocomplete="username"&gt;&lt;label&gt;Password&lt;/label&gt;&lt;input id="password" type="password" autocomplete="current-password"&gt;&lt;button onclick="signIn()"&gt;Sign in securely&lt;/button&gt;&lt;div id="loginmsg" class="status" aria-live="polite"&gt;&lt;/div&gt;&lt;p class="muted"&gt;Staff accounts must be created by the laboratory administrator. Public sign-up is disabled.&lt;/p&gt;&lt;/section&gt;
-&lt;section id="app" class="hidden"&gt;&lt;div class="panel"&gt;&lt;b id="welcome"&gt;Laboratory dashboard&lt;/b&gt;&lt;div id="role" class="muted"&gt;&lt;/div&gt;&lt;div id="msg" class="status" aria-live="polite"&gt;Connected to secure database.&lt;/div&gt;&lt;/div&gt;&lt;div class="nav" id="nav"&gt;&lt;/div&gt;&lt;section class="panel"&gt;&lt;div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"&gt;&lt;h2 id="heading"&gt;Overview&lt;/h2&gt;&lt;button class="secondary" style="width:auto" onclick="refresh()"&gt;Refresh&lt;/button&gt;&lt;/div&gt;&lt;div id="content"&gt;&lt;/div&gt;&lt;/section&gt;&lt;/section&gt;
-&lt;section id="publicEnquiry" class="panel"&gt;&lt;h2&gt;Patient enquiry&lt;/h2&gt;&lt;p class="muted"&gt;For test availability and home collection requests. Do not enter medical reports or emergency details here.&lt;/p&gt;&lt;form id="enquiryForm"&gt;&lt;div class="formgrid"&gt;&lt;input name="patient_name" placeholder="Your name" required maxlength="120"&gt;&lt;input name="phone" placeholder="Phone number" required maxlength="20"&gt;&lt;input name="service_requested" placeholder="Test or service" required maxlength="150"&gt;&lt;/div&gt;&lt;textarea name="message" placeholder="Message (optional)" maxlength="1500"&gt;&lt;/textarea&gt;&lt;button&gt;Send enquiry&lt;/button&gt;&lt;/form&gt;&lt;div id="enqmsg" class="muted"&gt;&lt;/div&gt;&lt;/section&gt;
-&lt;footer class="muted"&gt;AL NOOR PATH LABS, Opposite District Hospital, Kulgam, Jammu &amp; Kashmir. Patient information is restricted to authorised staff.&lt;/footer&gt;&lt;/main&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"/&gt;
+&lt;meta name="viewport" content="width=device-width,initial-scale=1"/&gt;
+&lt;title&gt;AL NOOR PATH LABS KULGAM | Staff Portal&lt;/title&gt;
+&lt;style&gt;
+:root{--navy:#10374e;--teal:#07877f;--bg:#f2f7f9;--line:#dce7eb;--red:#c0392b;--orange:#e67e22;--green:#27ae60}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#17384a;font:15px/system-ui,-apple-system,sans-serif}
+header{background:var(--navy);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+main{max-width:1200px;margin:auto;padding:22px}
+.panel,.tile{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:16px}
+.hidden{display:none!important}
+input,select,textarea,button{font:inherit;padding:11px;border:1px solid #cbd9df;border-radius:8px;width:100%;margin:5px 0}
+button{background:var(--teal);color:#fff;border:0;font-weight:700;cursor:pointer}
+button.secondary{background:#e8f1f3;color:var(--navy)}
+button.danger{background:var(--red)}
+button.success{background:var(--green)}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.nav button{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.muted{color:#617985;font-size:13px}
+.status{padding:10px;background:#e8f5f2;border-radius:8px;margin:8px 0;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f3f7f8}
+.tablewrap{overflow:auto;max-height:70vh}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+h2{margin-top:0}
+label{font-size:13px;font-weight:700}
+#login{max-width:420px;margin:8vh auto}
+.danger{background:#fff3ed;color:#8b361f;padding:10px;border-radius:8px}
+.loading{opacity:.6;pointer-events:none}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:700;margin-left:6px}
+.badge-verified{background:#d4edda;color:#155724}
+.badge-pending{background:#fff3cd;color:#856404}
+.badge-entered{background:#cce5ff;color:#004085}
+@media(max-width:600px){main{padding:12px}header{padding:14px}}
+&lt;/style&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header&gt;
+  &lt;div&gt;&lt;b&gt;AL NOOR PATH LABS KULGAM&lt;/b&gt;&lt;div class="muted" style="color:#c7dce3"&gt;Secure staff portal&lt;/div&gt;&lt;/div&gt;
+  &lt;button id="logout" class="secondary" style="width:auto" onclick="signOut()"&gt;Sign out&lt;/button&gt;
+&lt;/header&gt;
+&lt;main&gt;
+  &lt;section id="login" class="panel"&gt;
+    &lt;h2&gt;Staff login&lt;/h2&gt;
+    &lt;p class="muted"&gt;Only authorised laboratory staff can access patient records.&lt;/p&gt;
+    &lt;label&gt;Email&lt;/label&gt;&lt;input id="email" type="email" autocomplete="username"/&gt;
+    &lt;label&gt;Password&lt;/label&gt;&lt;input id="password" type="password" autocomplete="current-password"/&gt;
+    &lt;button id="signInBtn" onclick="doSignIn()"&gt;Sign in securely&lt;/button&gt;
+    &lt;div id="loginmsg" class="status" aria-live="polite"&gt;&lt;/div&gt;
+  &lt;/section&gt;
+  &lt;section id="app" class="hidden"&gt;
+    &lt;div class="panel"&gt;
+      &lt;b id="welcome"&gt;Laboratory dashboard&lt;/b&gt;
+      &lt;div id="role" class="muted"&gt;&lt;/div&gt;
+      &lt;div id="msg" class="status" aria-live="polite"&gt;Connected to secure database.&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class="nav" id="nav"&gt;&lt;/div&gt;
+    &lt;section class="panel"&gt;
+      &lt;div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"&gt;
+        &lt;h2 id="heading"&gt;Overview&lt;/h2&gt;
+        &lt;div style="display:flex;gap:8px;align-items:center;flex-wrap:1"&gt;
+          &lt;input id="searchInput" type="text" placeholder="Search..." style="width:200px" oninput="doSearch(this.value)"&gt;
+          &lt;button class="secondary" style="width:auto" onclick="refreshCurrent()"&gt;Refresh&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div id="content"&gt;&lt;/div&gt;
+    &lt;/section&gt;
+  &lt;/section&gt;
+  &lt;section id="publicEnquiry" class="panel"&gt;
+    &lt;h2&gt;Patient enquiry&lt;/h2&gt;
+    &lt;p class="muted"&gt;For test availability and home collection requests.&lt;/p&gt;
+    &lt;form id="enquiryForm"&gt;
+      &lt;div class="formgrid"&gt;
+        &lt;input name="patient_name" placeholder="Your name" required maxlength="120"/&gt;
+        &lt;input name="phone" placeholder="Phone number" required maxlength="20"/&gt;
+        &lt;input name="service_requested" placeholder="Test or service" required maxlength="150"/&gt;
+      &lt;/div&gt;
+      &lt;textarea name="message" placeholder="Message (optional)" maxlength="1500"&gt;&lt;/textarea&gt;
+      &lt;button&gt;Send enquiry&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;div id="enqmsg" class="muted"&gt;&lt;/div&gt;
+  &lt;/section&gt;
+  &lt;footer class="muted"&gt;AL NOOR PATH LABS, Opposite District Hospital, Kulgam, Jammu &amp; Kashmir. Patient information restricted to authorised staff.&lt;/footer&gt;
+&lt;/main&gt;
 &lt;script&gt;
-const SB_URL='https://hhybvbardnyftwdhyaxf.supabase.co';const SB_KEY='sb_publishable_za7tNnFIGltms7tW1grj5A_jarSVFpw';const sb=window.supabase.createClient(SB_URL,SB_KEY);let profile=null,current='overview';
-const sections={overview:{title:'Overview',table:null},patients:{title:'Patients',table:'patients'},tests:{title:'Test catalogue',table:'test_catalog'},orders:{title:'Lab orders',table:'lab_orders'},results:{title:'Test results',table:'order_tests'},billing:{title:'Invoices',table:'invoices'},payments:{title:'Payments',table:'payments'},inventory:{title:'Inventory',table:'inventory'},equipment:{title:'Equipment',table:'equipment'},qc:{title:'Quality control',table:'qc_records'},maintenance:{title:'Maintenance',table:'maintenance_logs'},referrals:{title:'Reference lab referrals',table:'referrals'},enquiries:{title:'Patient enquiries',table:'enquiries'},staff:{title:'Staff profiles',table:'profiles'}};
-const fields={patients:['patient_code','full_name','phone','date_of_birth','gender','address'],tests:['test_code','test_name','department','price_inr','sample_type'],orders:['order_number','patient_id','sample_status','order_status','notes'],results:['order_id','test_id','result_value','result_unit','reference_range','result_status'],billing:['invoice_number','patient_id','total_amount','discount','paid_amount','payment_status'],payments:['invoice_id','amount','payment_method'],inventory:['item_name','batch_number','quantity','unit','minimum_stock','expiry_date','supplier'],equipment:['equipment_name','manufacturer','model','serial_number','installation_date','next_service','status'],qc:['equipment_id','control_name','lot_number','qc_date','recorded_value','target_value','notes'],maintenance:['equipment_id','service_date','service_type','engineer_name','description','next_due_date'],referrals:['patient_id','reference_lab','test_name','dispatch_date','expected_tat','status','tracking_number'],enquiries:['patie t_name','phone','service_requested','message','status'],staff:['full_name','role']};
-function say(t){document.getElementById('msg').textContent=t}function esc(v){return String(v??'').replace(/[&amp;&lt;&gt;"']/g,c=&gt;({'&amp;':'&amp;amp;','&lt;':'&amp;lt;','&gt;':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]))}
-async function signIn(){let email=document.getElementById('email').value,password=document.getElementById('password').value;document.getElementById('loginmsg').textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email,password});if(error){document.getElementById('loginmsg').textContent=error.message;return}await boot()}
-async function signOut(){await sb.auth.signOut();profile=null;document.getElementById('app').classList.add('hidden');document.getElementById('login').classList.remove('hidden');document.getElementById('logout').classList.add('hidden')}
-async function boot(){const {data:{user}}=await sb.auth.getUser();if(!user)return;const {data,error}=await sb.from('profiles').select('full_name,role').eq('id',user.id).single();if(error||!data){say('Your account profile is not configured. Contact the lab administrator.');await sb.auth.signOut();return}profile=data;if(!['owner','admin','technician','receptionist'].includes(profile.role)){await sb.auth.signOut();return}document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('logout').classList.remove('hidden');document.getElementById('publicEnquiry').classList.remove('hidden');document.getElementById('welcome').textContent='Welcome, '+(profile.full_name||user.email);document.getElementById('role').textContent='Access role: '+profile.role;buildNav();await show('overview')}
-function buildNav(){let allowed=Object.keys(sections).filter(k=&gt;{if(profile.role==='technician')return ['overview','patients','tests','orders','results','inventory','equipment','qc','maintenance','referrals'].includes(k);if(profile.role==='receptionist')return ['overview','patients','tests','orders','billing','payments','enquiries'].includes(k);return true});document.getElementById('nav').innerHTML=allowed.map(k=&gt;`&lt;button class="secondary" onclick="show('${k}')"&gt;${sections[k].title}&lt;/button&gt;`).join('')}
-async function show(k){current=k;document.getElementById('heading').textContent=sections[k].title;let el=document.getElementById('content');if(k==='overview'){let names=['patients','lab_orders','order_tests','invoices','inventory','qc_records'];let counts=await Promise.all(names.map(t=&gt;sb.from(t).select('*',{count:'exact',head:true})));el.innerHTML='&lt;div class="grid"&gt;'+names.map((n,i)=&gt;`&lt;div class="tile"&gt;&lt;div class="muted"&gt;${n.replaceAll('_',' ')}&lt;/div&gt;&lt;h2&gt;${counts[i].count??'—'}&lt;/h2&gt;&lt;/div&gt;`).join('')+'&lt;/div&gt;&lt;p class="muted"&gt;Counts follow your staff permissions. Use the tabs above to open each module.&lt;/p&gt;';return}if(k==='results'){el.innerHTML='&lt;p class="muted"&gt;Enter or update result values for an existing order test. Result release and verification require owner/admin access.&lt;/p&gt;&lt;div class="formgrid"&gt;&lt;input id="rid" placeholder="Order test row ID"&gt;&lt;input id="rv" placeholder="Result value"&gt;&lt;input id="ru" placeholder="Unit"&gt;&lt;input id="rr" placeholder="Reference range"&gt;&lt;/div&gt;&lt;button onclick="saveResult()"&gt;Save result&lt;/button&gt;&lt;hr&gt;';}
-if(k==='staff'&&profile.role!=='owner'&&profile.role!=='admin'){el.textContent='Restricted';return}
-if(k==='results'&&profile.role!=='owner'&&profile.role!=='admin'&&profile.role!=='technician'){el.textContent='Restricted';return}
-let table=sections[k].table;let {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false}).limit(100);if(error){el.innerHTML='&lt;div class="danger"&gt;'+esc(error.message)+'&lt;/div&gt;';return}let cols=data.length?Object.keys(data[0]):(fields[k]||[]);let add= (k==='staff'||k==='enquiries')?'':`&lt;details class="tile"&gt;&lt;summary&gt;Add new record&lt;/summary&gt;&lt;div class="formgrid" id="newform"&gt;${(fields[k]||[]).map(f=&gt;`&lt;label&gt;${f}&lt;input id="f_${f}" placeholder="${f}"&gt;&lt;/label&gt;`).join('')}&lt;/div&gt;&lt;button onclick="addRow('${table}','${k}')"&gt;Save record&lt;/button&gt;&lt;/details&gt;`;if(k==='enquiries')add='';el.innerHTML=add+'&lt;div class="tablewrap"&gt;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;'+cols.map(c=&gt;'&lt;th&gt;'+esc(c)+'&lt;/th&gt;').join('')+'&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;'+data.map(row=&gt;'&lt;tr&gt;'+cols.map(c=&gt;'&lt;td&gt;'+esc(row[c])+'&lt;/td&gt;').join('')+'&lt;/tr&gt;').join('')+'&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;p class="muted"&gt;Showing up to 100 records. Sensitive fields are visible only to authorised staff.&lt;/p&gt;'}
-async function addRow(table,k){let obj={};for(let f of fields[k]||[]){let v=document.getElementById('f_'+f)?.value;if(v!=='')obj[f]=v}if(!Object.keys(obj).length){say('Enter record details first.');return}let {error}=await sb.from(table).insert(obj);say(error?error.message:'Record saved.');if(!error)await show(k)}
-async function saveResult(){let id=document.getElementById('rid').value;if(!id){say('Enter the order test row ID.');return}let payload={result_value:document.getElementById('rv').value,result_unit:document.getElementById('ru').value,reference_range:document.getElementById('rr').value,result_status:'entered',result_entered_by:(await sb.auth.getUser()).data.user.id,result_entered_at:new Date().toISOString()};let {error}=await sb.from('order_tests').update(payload).eq('id',id).is('verified_at',null);say(error?error.message:'Result saved. Awaiting authorised verification.');if(!error)await show('results')}
-document.getElementById('enquiryForm').addEventListener('submit',async e=&gt;{e.preventDefault();let f=new FormData(e.target),obj=Object.fromEntries(f.entries());let {error}=await sb.from('enquiries').insert(obj);document.getElementById('enqmsg').textContent=error?error.message:'Enquiry submitted. The laboratory team can follow up.';if(!error)e.target.reset()});
-sb.auth.onAuthStateChange((event,session)=&gt;{if(event==='SIGNED_IN')boot()});boot();
-async function refresh(){await show(current)}
-&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;
+const SB_URL='https://hhybvbardnyftwdhyaxf.supabase.co';
+const SB_KEY='sb_publishable_za7tNnFIGltms7tW1grj5A_jarSVFpw';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let profile=null,current='overview',allData=[],filteredData=[],addFieldsMap={};
+
+const sections={
+  overview:{title:'Overview'},
+  patients:{title:'Patients',table:'patients',
+    addFields:[['patient_code','Patient Code'],['full_name','Full Name'],['phone','Phone'],['date_of_birth','Date of Birth'],['gender','Gender'],['address','Address']]},
+  tests:{title:'Test Catalogue',table:'test_catalog',
+    addFields:[['test_code','Test Code'],['test_name','Test Name'],['department','Department'],['price_inr','Price (INR)'],['sample_type','Sample Type']]},
+  orders:{title:'Lab Orders',table:'lab_orders',
+    addFields:[['order_number','Order Number'],['patient_id','Patient ID (supabase)'],['notes','Notes'],['collection_type','Collection Type']]},
+  results:{title:'Test Results',table:'order_tests'},
+  billing:{title:'Invoices',table:'invoices',
+    addFields:[['invoice_number','Invoice Number'],['patient_id','Patient ID'],['total_amount','Total Amount'],['discount','Discount'],['paid_amount','Paid Amount'],['payment_status','Payment Status']]},
+  payments:{title:'Payments',table:'payments',
+    addFields:[['invoice_id','Invoice ID'],['amount','Amount'],['payment_method','Payment Method']]},
+  inventory:{title:'Inventory',table:'inventory',
+    addFields:[['item_name','Item Name'],['category','Category'],['batch_number','Batch Number'],['quantity','Quantity'],['unit','Unit'],['minimum_stock','Min Stock'],['expiry_date','Expiry Date'],['supplier','Supplier']]},
+  equipment:{title:'Equipment',table:'equipment',
+    addFields:[['equipment_name','Equipment Name'],['manufacturer','Manufacturer'],['model','Model'],['serial_number','Serial No'],['installation_date','Installation Date'],['next_service','Next Service'],['status','Status']]},
+  qc:{title:'Quality Control',table:'qc_records',
+    addFields:[['equipment_id','Equipment ID'],['control_name','Control Name'],['lot_number','Lot Number'],['qc_date','QC Date'],['recorded_value','Recorded Value'],['target_value','Target Value'],['qc_status','QC Status'],['corrective_action','Corrective Action'],['notes','Notes'],['recorded_by','Recorded By']]},
+  maintenance:{title:'Maintenance',table:'maintenance_logs',
+    addFields:[['equipment_id','Equipment ID'],['service_date','Service Date'],['service_type','Service Type'],['engineer_name','Engineer Name'],['description','Description'],['next_due_date','Next Due Date']]},
+  referrals:{title:'Referrals',table:'referrals',
+    addFields:[['patient_id','Patient ID'],['reference_lab','Reference Lab'],['test_name','Test Name'],['dispatch_date','Dispatch Date'],['expected_tat','Expected TAT'],['tracking_number','Tracking Number']]},
+  enquiries:{title:'Enquiries',table:'enquiries',
+    addFields:[['patient_name','Patient Name'],['phone','Phone'],['service_requested','Service Requested'],['message','Message'],['status','Status']]}
+};
+
+addFieldsMap=sections;
+
+function say(t,d){const e=d||'msg';document.getElementById(e).textContent=t}
+function esc(v){if(v===null||v===undefined)return'';const s=String(v).replace(/\n/g,'&lt;br&gt;');return s.replace(/&amp;/g,'&amp;amp;').replace(/&lt;/g,'&amp;lt;').replace(/&gt;/g,'&amp;gt;').replace(/"/g,'&amp;quot;').replace(/'/g,'&amp;#39;')}
+
+async function doSignIn(){
+  const btn=document.getElementById('signInBtn');btn.disabled=true;btn.textContent='Signing in...';
+  document.getElementById('loginmsg').textContent='';
+  try{
+    const email=document.getElementById('email').value,password=document.getElementById('password').value;
+    const{error}=await sb.auth.signInWithPassword({email,password});
+    if(error){document.getElementById('loginmsg').textContent=error.message;btn.disabled=false;btn.textContent='Sign in securely';return}
+    await boot();
+  }catch(e){document.getElementById('loginmsg').textContent=e.message;btn.disabled=false;btn.textContent='Sign in securely'}
+}
+
+async function signOut(){
+  await sb.auth.signOut();profile=null;
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('login').classList.remove('hidden');
+  document.getElementById('publicEnquiry').classList.remove('hidden');
+  document.getElementById('logout').classList.add('hidden');
+}
+
+async function boot(){
+  try{
+    const{data:{user}}=await sb.auth.getUser();
+    if(!user){signOut();return}
+    const{data,error}=await sb.from('profiles').select('full_name,role').eq('id',user.id).single();
+    if(error||!data){say('Access denied: no profile configured.');await sb.auth.signOut();return}
+    profile=data;
+    if(!['owner','admin','technician','receptionist'].includes(profile.role)){say('Access denied: invalid role.');await sb.auth.signOut();return}
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    document.getElementById('logout').classList.remove('hidden');
+    document.getElementById('publicEnquiry').classList.remove('hidden');
+    document.getElementById('welcome').textContent='Welcome, '+(profile.full_name||user.email);
+    document.getElementById('role').textContent='Access role: '+profile.role;
+    buildNav();await show('overview');
+  }catch(e){say('Error: '+e.message)}
+}
+
+function buildNav(){
+  let allowed;
+  if(profile.role==='technician') allowed=['overview','patients','tests','orders','results','inventory','equipment','qc','maintenance','referrals'];
+  else if(profile.role==='receptionist') allowed=['overview','patients','tests','orders','billing','payments','enquiries'];
+  else allowed=Object.keys(sections);
+  document.getElementById('nav').innerHTML=allowed.map(k=&gt;'&lt;button class="secondary" onclick="show(\\''+k+'\\')">'+sections[k].title+'&lt;/button&gt;').join('');
+}
+
+function refreshCurrent(){if(current)show(current)}
+
+function renderTable(data,cols,extra){
+  if(!data||!data.length)return '&lt;p class="muted"&gt;No records found.&lt;/p&gt;';
+  let h='&lt;div class="tablewrap"&gt;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;'+cols.map(c=&gt;'&lt;th&gt;'+esc(c)+'&lt;/th&gt;').join('')+'&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;';
+  data.forEach(row=&gt;{h+='&lt;tr&gt;'+cols.map(c=&gt;'&lt;td&gt;'+esc(row[c])+'&lt;/td&gt;').join('')+'&lt;/tr&gt;'});
+  h+='&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;';
+  if(extra)h+=extra;
+  return h;
+}
+
+async function show(k){
+  current=k;document.getElementById('heading').textContent=sections[k].title;
+  document.getElementById('searchInput').value='';
+  filteredData=[];allData=[];
+  const el=document.getElementById('content');
+  el.classList.add('loading');el.innerHTML='&lt;p class="muted"&gt;Loading...&lt;/p&gt;';
+  try{
+    if(k==='overview'){
+      const names=['patients','lab_orders','order_tests','invoices','inventory','qc_records'];
+      let counts=await Promise.all(names.map(t=&gt;sb.from(t).select('*',{count:'exact',head:true})));
+      let html='&lt;div class="grid"&gt;'+names.map((n,i)=&gt;'&lt;div class="tile"&gt;&lt;div class="muted"&gt;'+esc(n.replace(/_/g,' '))+'&lt;/div&gt;&lt;h2&gt;'+(counts[i].count!=null?counts[i].count:'—')+'&lt;/h2&gt;&lt;/div&gt;').join('')+'&lt;/div&gt;';
+      html+='&lt;p class="muted"&gt;Counts follow your staff permissions. Use the tabs above to open each module.&lt;/p&gt;';
+      el.innerHTML=html;el.classList.remove('loading');return;
+    }
+    if(k==='results'){
+      let addHtml='';
+      if(profile.role==='owner'||profile.role==='admin'||profile.role==='technician'){
+        addHtml='&lt;details class="tile"&gt;&lt;summary&gt;Enter Result&lt;/summary&gt;&lt;div class="formgrid"&gt;';
+        addHtml+='&lt;label&gt;Order Test ID&lt;input id="f_order_test_id" placeholder="Order test row ID"&gt;&lt;/label&gt;';
+        addHtml+='&lt;label&gt;Result Value&lt;input id="f_result_value" placeholder="Result value"&gt;&lt;/label&gt;';
+        addHtml+='&lt;label&gt;Unit&lt;input id="f_result_unit" placeholder="Unit"&gt;&lt;/label&gt;';
+        addHtml+='&lt;label&gt;Reference Range&lt;input id="f_reference_range" placeholder="Reference range"&gt;&lt;/label&gt;';
+        addHtml+='&lt;/div&gt;&lt;button onclick="saveResult()"&gt;Save result&lt;/button&gt;&lt;/details&gt;';
+      }
+      el.innerHTML=addHtml+'&lt;p class="muted"&gt;Enter or update result values for existing order tests.&lt;/p&gt;';
+      addHtml+=renderTable([],[],'');
+      let{data,error}=await sb.from('order_tests').select('id,order_id,test_id,result_value,result_unit,reference_range,result_status,verified_at,result_entered_at,verification_notes').order('id',{ascending:false}).limit(100);
+      if(error){el.innerHTML+='&lt;div class="danger"&gt;'+esc(error.message)+'&lt;/div&gt;';el.classList.remove('loading');return}
+      allData=data||[];filteredData=allData;
+      el.innerHTML+=renderTable(allData,['id','order_id','test_id','result_value','result_unit','reference_range','result_status','verified_at','result_entered_at']);
+      el.innerHTML+='&lt;p class="muted"&gt;Showing up to 100 records.&lt;/p&gt;';
+      el.classList.remove('loading');
+      // attach edit buttons for technicians
+      if(profile.role==='owner'||profile.role==='admin'||profile.role==='technician'){
+        // We will handle result editing via modal or inline
+      }
+      // Verify button for owner/admin
+      if(profile.role==='owner'||profile.role==='admin'){
+        el.innerHTML+='&lt;div class="tile"&gt;&lt;h3&gt;Verify Results&lt;/h3&gt;&lt;div class="formgrid"&gt;';
+        el+='&lt;label&gt;Order Test ID&lt;input id="verify_id" placeholder="Order test ID"&gt;&lt;/label&gt;';
+        el+='&lt;label&gt;Verification Notes&lt;input id="verify_notes" placeholder="Notes"&gt;&lt;/label&gt;';
+        el+='&lt;/div&gt;&lt;button onclick="verifyResult()"&gt;Verify result&lt;/button&gt;&lt;/div&gt;';
+      }
+      return;
+    }
+
+    const sec=sections[k];
+    let table=sec.table;
+    if(!table){el.innerHTML='&lt;p class="muted"&gt;Select a module above.&lt;/p&gt;';el.classList.remove('loading');return}
+
+    // For lab_orders, select with patient data joined
+    let query=sb.from(table).select('*').order('created_at',{ascending:false}).limit(100);
+    let{data,error}=await query;
+    if(error){el.innerHTML+='&lt;div class="danger"&gt;'+esc(error.message)+'&lt;/div&gt;';el.classList.remove('loading');return}
+    allData=data||[];filteredData=allData;
+
+    let cols=allData.length?Object.keys(allData[0]):[];
+    // Filter out id if it's not useful, keep important ones
+    let displayCols=cols.filter(c=&gt;c!=='id'||cols.length&lt;=5);
+    if(displayCols.length===0)displayCols=cols;
+
+    // Build add form
+    let addHtml='';
+    const af=addFieldsMap[k];
+    if(af && (profile.role==='owner'||profile.role==='admin'||profile.role==='technician'||profile.role==='receptionist')){
+      addHtml='&lt;details class="tile"&gt;&lt;summary&gt;Add new record&lt;/summary&gt;&lt;div class="formgrid" id="newform"&gt;';
+      af.forEach(f=&gt;{
+        if(f[1]==='Gender')addHtml+='&lt;label&gt;'+f[1]+'&lt;select id="f_'+f[0]+'"&gt;&lt;option value=""&gt;Select&lt;/option&gt;&lt;option value="Male"&gt;Male&lt;/option&gt;&lt;option value="Female"&gt;Female&lt;/option&gt;&lt;option value="Other"&gt;Other&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;';
+        else if(f[1].includes('Date')||f[1].includes('Expiry')||f[1].includes('Dispatch')||f[1].includes('Installation'))
+          addHtml+='&lt;label&gt;'+f[1]+'&lt;input id="f_'+f[0]+'" type="date"&gt;&lt;/label&gt;';
+        else if(f[1].includes('Status'))
+          addHtml+='&lt;label&gt;'+f[1]+'&lt;select id="f_'+f[0]+'"&gt;&lt;option value="active"&gt;active&lt;/option&gt;&lt;option value="inactive"&gt;inactive&lt;/option&gt;&lt;option value="pending"&gt;pending&lt;/option&gt;&lt;option value="completed"&gt;completed&lt;/option&gt;&lt;option value="cancelled"&gt;cancelled&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;';
+        else
+          addHtml+='&lt;label&gt;'+f[1]+'&lt;input id="f_'+f[0]+'" placeholder="'+f[0]+'"&gt;&lt;/label&gt;';
+      });
+      addHtml+='&lt;/div&gt;&lt;button onclick="addRow(\''+table+'\',\''+k+'\')"&gt;Save record&lt;/button&gt;&lt;/details&gt;';
+    }
+
+    // For billing/patient lookup, add patient search
+    let extra='';
+    if(k==='billing'){
+      extra='&lt;p class="muted"&gt;Patient ID should match the auth user ID or reference.&lt;/p&gt;';
+    }
+
+    el.innerHTML=addHtml+renderTable(allData,displayCols)+extra+'&lt;p class="muted"&gt;Showing up to 100 records.&lt;/p&gt;';
+  }catch(e){el.innerHTML='&lt;div class="danger"&gt;'+esc(e.message)+'&lt;/div&gt;'}
+  el.classList.remove('loading');
+}
+
+async function addRow(table,k){
+  const af=addFieldsMap[k];if(!af)return;
+  let obj={};
+  af.forEach(f=&gt;{let inp=document.getElementById('f_'+f[0]);if(inp){let v=inp.value;if(v!=='')obj[f[0]]=v}});
+  if(!Object.keys(obj).length){say('Enter record details first.');return}
+  try{
+    let{error}=await sb.from(table).insert(obj);
+    if(error){say(error.message);return}
+    say('Record saved.');await show(k);
+  }catch(e){say(e.message)}
+}
+
+async function saveResult(){
+  let id=document.getElementById('f_order_test_id')?.value;
+  if(!id){say('Enter the order test row ID.');return}
+  let payload={
+    result_value:document.getElementById('f_result_value')?.value,
+    result_unit:document.getElementById('f_result_unit')?.value,
+    reference_range:document.getElementById('f_reference_range')?.value,
+    result_status:'entered',
+    result_entered_by:(await sb.auth.getUser()).data.user.id,
+    result_entered_at:new Date().toISOString()
+  };
+  if(payload.result_value)payload.result_status='entered';
+  else{say('Enter result value first.');return}
+  try{
+    let{error}=await sb.from('order_tests').update(payload).eq('id',id).is('verified_at',null);
+    if(error){say(error.message);return}
+    say('Result saved. Awaiting authorised verification.');await show('results');
+  }catch(e){say(e.message)}
+}
+
+async function verifyResult(){
+  let id=document.getElementById('verify_id')?.value;
+  if(!id){say('Enter order test ID to verify.');return}
+  let notes=document.getElementById('verify_notes')?.value;
+  try{
+    let{data:userData}=await sb.auth.getUser();
+    let{error}=await sb.from('order_tests').update({
+      verified_by:userData.user.id,
+      verified_at:new Date().toISOString(),
+      verification_notes:notes,
+      result_status:'verified'
+    }).eq('id',id);
+    if(error){say(error.message);return}
+    say('Result verified.');await show('results');
+  }catch(e){say(e.message)}
+}
+
+function doSearch(q){
+  q=q.toLowerCase();
+  filteredData=allData.filter(row=&gt;Object.values(row).some(v=&gt;(v??'').toString().toLowerCase().includes(q)));
+  // Re-render table without full refresh
+  const sec=sections[current];if(!sec)return;
+  let cols=filteredData.length?Object.keys(filteredData[0]):Object.keys(allData[0]||[]);
+  let disp=cols.filter(c=&gt;c!=='id'||cols.length&lt;=5);
+  if(disp.length===0)disp=cols;
+  // Find tablewrap
+  const content=document.getElementById('content');
+  const wrap=content.querySelector('.tablewrap');
+  if(!wrap)return;
+  let h='&lt;thead&gt;&lt;tr&gt;'+disp.map(c=&gt;'&lt;th&gt;'+esc(c)+'&lt;/th&gt;').join('')+'&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;';
+  filteredData.forEach(row=&gt;{h+='&lt;tr&gt;'+disp.map(c=&gt;'&lt;td&gt;'+esc(row[c])+'&lt;/td&gt;').join('')+'&lt;/tr&gt;'});
+  h+='&lt;/tbody&gt;';
+  const tbl=wrap.querySelector('table');
+  if(tbl){const tBody=tbl.querySelector('tbody');if(tBody)tBody.innerHTML=h}
+}
+
+// Enquiry form
+document.getElementById('enquiryForm').addEventListener('submit',async e=&gt;{
+  e.preventDefault();
+  let f=new FormData(e.target),obj=Object.fromEntries(f.entries());
+  try{
+    let{error}=await sb.from('enquiries').insert(obj);
+    document.getElementById('enqmsg').textContent=error?error.message:'Enquiry submitted.';
+    if(!error)e.target.reset();
+  }catch(er){document.getElementById('enqmsg').textContent=er.message}
+});
+
+sb.auth.onAuthStateChange((event,session)=&gt;{if(event==='SIGNED_IN')boot()});
+boot();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
