@@ -43,7 +43,7 @@
 <script>
 const SUPABASE_URL="https://hhybvbardnyftwdhyaxf.supabase.co";
 const SUPABASE_KEY="sb_publishable_za7tNnFIGltms7tW1grj5A_jarSVFpw";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);\nlet linkedPatientPhone="";
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function message(id,text,bad=false){$(id).textContent=text;$(id).classList.remove("hidden");$(id).classList.toggle("bad",bad);}
@@ -53,7 +53,7 @@ async function loadPortal(user){
  if(!link.data){await db.auth.signOut();throw new Error("Your patient account is not linked yet. Please contact AL NOOR PATH LABS.");}
  const patient=await db.from("patients").select("id,patient_code,full_name,phone").eq("id",link.data.patient_id).single();
  if(patient.error)throw patient.error;
- const orders=await db.from("lab_orders").select("id,order_number,order_date,collection_type,sample_status,order_status,released_at").eq("patient_id",patient.data.id).order("order_date",{ascending:false}).limit(100);
+ linkedPatientPhone=patient.data.phone||"";\n const orders=await db.from("lab_orders").select("id,order_number,order_date,collection_type,sample_status,order_status,released_at").eq("patient_id",patient.data.id).order("order_date",{ascending:false}).limit(100);
  if(orders.error)throw orders.error;
  const invoiceResult=await db.from("invoices").select("invoice_number,invoice_date,total_amount,discount,paid_amount,due_amount,payment_status").eq("patient_id",patient.data.id).order("invoice_date",{ascending:false}).limit(50);
  if(invoiceResult.error)throw invoiceResult.error;
@@ -101,7 +101,7 @@ $("requestButton").onclick=async()=>{
  if(!service){message("requestMsg","Enter the test or service you need.",true);return;}
  $("requestButton").disabled=true;
  try{
-   const{error}=await db.functions.invoke("public-enquiry",{body:{patient_name:$("patientName").textContent,phone:"",service_requested:service,message:msg+" | Patient portal request. Patient ID: "+$("patientCode").textContent,website:""}});
+   const{error}=await db.functions.invoke("public-enquiry",{body:{patient_name:$("patientName").textContent,phone:linkedPatientPhone,service_requested:service,message:msg+" | Patient portal request. Patient ID: "+$("patientCode").textContent,website:""}});
    if(error)throw error;
    message("requestMsg","Request sent. The laboratory will contact you.");
    $("requestService").value="";$("requestMessage").value="";
