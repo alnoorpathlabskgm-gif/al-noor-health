@@ -37,6 +37,7 @@ label{font-size:13px;font-weight:700}
 .badge-pending{background:#fff3cd;color:#856404}
 .badge-entered{background:#cce5ff;color:#004085}
 @media(max-width:600px){main{padding:12px}header{padding:14px}}
+ .test-choice{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #edf1f5}.test-choice input{width:auto}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -64,7 +65,7 @@ label{font-size:13px;font-weight:700}
     <section class="panel">
       <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
         <h2 id="heading">Overview</h2>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:1">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <input id="searchInput" type="text" placeholder="Search..." style="width:200px" oninput="doSearch(this.value)">
           <button class="secondary" style="width:auto" onclick="refreshCurrent()">Refresh</button>
         </div>
@@ -82,6 +83,7 @@ label{font-size:13px;font-weight:700}
         <input name="service_requested" placeholder="Test or service" required maxlength="150"/>
       </div>
       <textarea name="message" placeholder="Message (optional)" maxlength="1500"></textarea>
+      <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px" />
       <button>Send enquiry</button>
     </form>
     <div id="enqmsg" class="muted"></div>
@@ -103,8 +105,9 @@ const sections={
   orders:{title:'Lab Orders',table:'lab_orders',
     addFields:[['order_number','Order Number'],['patient_id','Patient ID (supabase)'],['notes','Notes'],['collection_type','Collection Type']]},
   results:{title:'Test Results',table:'order_tests'},
+  patient_accounts:{title:'Patient Portal Accounts',table:'patient_accounts',addFields:[['user_id','Auth User ID'],['patient_id','Patient Record ID']]},
   billing:{title:'Invoices',table:'invoices',
-    addFields:[['invoice_number','Invoice Number'],['patient_id','Patient ID'],['total_amount','Total Amount'],['discount','Discount'],['paid_amount','Paid Amount'],['payment_status','Payment Status']]},
+    addFields:[['invoice_number','Invoice Number'],['patient_id','Patient ID'],['total_amount','Total Amount'],['discount','Discount']]},
   payments:{title:'Payments',table:'payments',
     addFields:[['invoice_id','Invoice ID'],['amount','Amount'],['payment_method','Payment Method']]},
   inventory:{title:'Inventory',table:'inventory',
@@ -121,7 +124,7 @@ const sections={
     addFields:[['patient_name','Patient Name'],['phone','Phone'],['service_requested','Service Requested'],['message','Message'],['status','Status']]}
 };
 
-addFieldsMap=sections;
+addFieldsMap=Object.fromEntries(Object.entries(sections).map(([key,section])=>[key,section.addFields||null]));
 
 function say(t,d){const e=d||'msg';document.getElementById(e).textContent=t}
 function esc(v){if(v===null||v===undefined)return'';const s=String(v).replace(/\n/g,'<br>');return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
@@ -152,7 +155,7 @@ async function boot(){
     const{data,error}=await sb.from('profiles').select('full_name,role').eq('id',user.id).single();
     if(error||!data){say('Access denied: no profile configured.');await sb.auth.signOut();return}
     profile=data;
-    if(!['owner','admin','technician','receptionist'].includes(profile.role)){say('Access denied: invalid role.');await sb.auth.signOut();return}
+    if(!['owner','admin','technician','receptionist','pathologist'].includes(profile.role)){say('Access denied: invalid role.');await sb.auth.signOut();return}
     document.getElementById('login').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
     document.getElementById('logout').classList.remove('hidden');
@@ -167,8 +170,10 @@ function buildNav(){
   let allowed;
   if(profile.role==='technician') allowed=['overview','patients','tests','orders','results','inventory','equipment','qc','maintenance','referrals'];
   else if(profile.role==='receptionist') allowed=['overview','patients','tests','orders','billing','payments','enquiries'];
+  else if(profile.role==='pathologist') allowed=['overview','patients','tests','orders','results'];
+  else if(profile.role==='owner'||profile.role==='admin') allowed=Object.keys(sections);
   else allowed=Object.keys(sections);
-  document.getElementById('nav').innerHTML=allowed.map(k=>'<button class="secondary" onclick="show(\\''+k+'\\')">'+sections[k].title+'</button>').join('');
+  document.getElementById('nav').innerHTML=allowed.map(k=>`<button class="secondary" onclick="show('${k}')">${sections[k].title}</button>`).join('');
 }
 
 function refreshCurrent(){if(current)show(current)}
@@ -200,18 +205,25 @@ async function show(k){
       let addHtml='';
       if(profile.role==='owner'||profile.role==='admin'||profile.role==='technician'){
         addHtml='<details class="tile"><summary>Enter Result</summary><div class="formgrid">';
-        addHtml+='<label>Order Test ID<input id="f_order_test_id" placeholder="Order test row ID"></label>';
+        addHtml+='<label>Order Test ID<input id="f_order_test_id" placeholder="Select pending test"></label>';
         addHtml+='<label>Result Value<input id="f_result_value" placeholder="Result value"></label>';
         addHtml+='<label>Unit<input id="f_result_unit" placeholder="Unit"></label>';
         addHtml+='<label>Reference Range<input id="f_reference_range" placeholder="Reference range"></label>';
+        addHtml+='<label>Abnormal Flag<input id="f_abnormal_flag" placeholder="H, L, Critical or blank"></label>';
         addHtml+='</div><button onclick="saveResult()">Save result</button></details>';
       }
       el.innerHTML=addHtml+'<p class="muted">Enter or update result values for existing order tests.</p>';
       addHtml+=renderTable([],[],'');
-      let{data,error}=await sb.from('order_tests').select('id,order_id,test_id,result_value,result_unit,reference_range,result_status,verified_at,result_entered_at,verification_notes').order('id',{ascending:false}).limit(100);
+      let{data,error}=await sb.from('order_tests').select('id,order_id,test_id,result_value,result_unit,reference_range,result_status,verified_at,result_entered_at,verification_notes,lab_orders(order_number,patients(full_name,patient_code)),test_catalog(test_name)').order('id',{ascending:false}).limit(100);
       if(error){el.innerHTML+='<div class="danger">'+esc(error.message)+'</div>';el.classList.remove('loading');return}
       allData=data||[];filteredData=allData;
-      el.innerHTML+=renderTable(allData,['id','order_id','test_id','result_value','result_unit','reference_range','result_status','verified_at','result_entered_at']);
+      const pendingRows=allData.filter(r=>!r.verified_at);
+      const resultOptions=pendingRows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.lab_orders?.order_number||r.order_id)+' | '+esc(r.lab_orders?.patients?.full_name||'Patient')+' | '+esc(r.test_catalog?.test_name||r.test_id)+'</option>').join('');
+      const resultSelect=document.getElementById('f_order_test_id');
+      if(resultSelect)resultSelect.outerHTML='<select id="f_order_test_id"><option value="">Select pending test</option>'+resultOptions+'</select>';
+      const verifyInput=document.getElementById('verify_id');
+      if(verifyInput)verifyInput.outerHTML='<select id="verify_id"><option value="">Select result to verify</option>'+resultOptions+'</select>';
+      el.innerHTML+=renderTable(allData.map(r=>({...r,order_number:r.lab_orders?.order_number,patient:r.lab_orders?.patients?.full_name,test:r.test_catalog?.test_name})),['order_number','patient','test','result_value','result_unit','reference_range','result_status','verified_at']);
       el.innerHTML+='<p class="muted">Showing up to 100 records.</p>';
       el.classList.remove('loading');
       // attach edit buttons for technicians
@@ -219,13 +231,47 @@ async function show(k){
         // We will handle result editing via modal or inline
       }
       // Verify button for owner/admin
-      if(profile.role==='owner'||profile.role==='admin'){
+      if(profile.role==='owner'||profile.role==='admin'||profile.role==='pathologist'){
         el.innerHTML+='<div class="tile"><h3>Verify Results</h3><div class="formgrid">';
-        el+='<label>Order Test ID<input id="verify_id" placeholder="Order test ID"></label>';
-        el+='<label>Verification Notes<input id="verify_notes" placeholder="Notes"></label>';
-        el+='</div><button onclick="verifyResult()">Verify result</button></div>';
+        el.innerHTML+='<label>Order Test ID<input id="verify_id" placeholder="Select result to verify"></label>';
+        el.innerHTML+='<label>Verification Notes<input id="verify_notes" placeholder="Notes"></label>';
+        el.innerHTML+='</div><button onclick="verifyResult()">Verify result</button></div>';
+        const verifyInput=document.getElementById('verify_id');
+        if(verifyInput)verifyInput.outerHTML='<select id="verify_id"><option value="">Select result to verify</option>'+pendingRows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.lab_orders?.order_number||r.order_id)+' | '+esc(r.lab_orders?.patients?.full_name||'Patient')+' | '+esc(r.test_catalog?.test_name||r.test_id)+'</option>').join('')+'</select>';
       }
       return;
+    }
+
+    if(k==='orders'){
+      const [pr,tr]=await Promise.all([
+        sb.from('patients').select('id,patient_code,full_name,phone').order('full_name').limit(1000),
+        sb.from('test_catalog').select('id,test_code,test_name,department,sample_type,price_inr,price,active,disabled').eq('active',true).eq('disabled',false).order('test_name').limit(1000)
+      ]);
+      if(pr.error||tr.error)throw (pr.error||tr.error);
+      const patients=pr.data||[],tests=tr.data||[];
+      const patientOptions=patients.map(p=>'<option value="'+esc(p.id)+'" data-search="'+esc((p.full_name+' '+p.patient_code+' '+(p.phone||'')).toLowerCase())+'">'+esc(p.patient_code)+' | '+esc(p.full_name)+' | '+esc(p.phone||'')+'</option>').join('');
+      const testOptions=tests.map(t=>'<label class="test-choice"><input type="checkbox" value="'+esc(t.id)+'"> '+esc(t.test_name)+' <span class="muted">('+esc(t.test_code)+') ₹'+Number(t.price_inr??t.price??0).toFixed(2)+'</span></label>').join('');
+      el.innerHTML='<div class="tile"><h3>New test booking</h3><div class="formgrid"><label>Search patient<input id="booking_patient_search" oninput="filterBookingPatients(this.value)" placeholder="Name, patient code or phone"></label><label>Select patient<select id="booking_patient"><option value="">Choose patient</option>'+patientOptions+'</select></label><label>Collection type<select id="booking_collection"><option value="Lab">Lab</option><option value="Home Collection">Home Collection</option><option value="Outside Collection">Outside Collection</option></select></label><label>Search tests<input id="booking_test_search" oninput="filterBookingTests(this.value)" placeholder="Test name or code"></label></div><div id="booking_test_list" class="tile">'+(testOptions||'<p class="muted">No active tests in catalogue.</p>')+'</div><button onclick="createOrderBooking()">Create booking</button><p id="booking_msg" class="muted"></p></div>';
+      const {data,error}=await sb.from('lab_orders').select('id,order_number,patient_id,order_date,collection_type,sample_status,order_status,released_at,patients(full_name,patient_code)').order('order_date',{ascending:false}).limit(100);
+      if(error)throw error;
+      const invoiceResult=await sb.from('invoices').select('lab_order_id,invoice_number,total_amount,due_amount,payment_status').not('lab_order_id','is',null);
+      if(invoiceResult.error)throw invoiceResult.error;
+      const invoiceMap=new Map((invoiceResult.data||[]).map(inv=>[inv.lab_order_id,inv]));
+      allData=data||[];filteredData=allData;
+      let orderHtml='<div class="tablewrap"><table><thead><tr><th>Order</th><th>Patient</th><th>Date</th><th>Collection</th><th>Sample status</th><th>Order status</th><th>Invoice</th><th>Actions</th></tr></thead><tbody>';
+      allData.forEach(o=>{
+        let actions='';
+        const invoice=invoiceMap.get(o.id);
+        if(!invoice&&(profile.role==='owner'||profile.role==='admin'||profile.role==='receptionist'))actions+=`<button class="secondary" onclick="createInvoiceForOrder('${o.id}')">Create invoice</button>`;
+        if(profile.role!=='pathologist'&&o.sample_status==='registered')actions+=`<button class="secondary" onclick="updateSampleStatus('${o.id}','collected')">Mark collected</button>`;
+        if(profile.role!=='pathologist'&&o.sample_status==='collected')actions+=`<button class="secondary" onclick="updateSampleStatus('${o.id}','received')">Mark received</button>`;
+        if((profile.role==='owner'||profile.role==='admin')&&!o.released_at)actions+=`<button class="success" onclick="releaseLabOrder('${o.id}')">Release report</button>`;
+        const invoiceLabel=invoice?esc(invoice.invoice_number)+' · ₹'+Number(invoice.due_amount||0).toFixed(2)+' due':'Not billed';
+        orderHtml+='<tr><td>'+esc(o.order_number)+'</td><td>'+esc(o.patients?.full_name)+' ('+esc(o.patients?.patient_code)+')</td><td>'+esc((o.order_date||'').slice(0,16).replace('T',' '))+'</td><td>'+esc(o.collection_type)+'</td><td>'+esc(o.sample_status)+'</td><td>'+esc(o.released_at?'released':o.order_status)+'</td><td>'+invoiceLabel+'</td><td>'+actions+'</td></tr>';
+      });
+      orderHtml+='</tbody></table></div>';
+      el.innerHTML+=orderHtml;
+      el.classList.remove('loading');return;
     }
 
     const sec=sections[k];
@@ -257,7 +303,7 @@ async function show(k){
         else
           addHtml+='<label>'+f[1]+'<input id="f_'+f[0]+'" placeholder="'+f[0]+'"></label>';
       });
-      addHtml+='</div><button onclick="addRow(\''+table+'\',\''+k+'\')">Save record</button></details>';
+      addHtml+=`</div><button onclick="addRow('${table}','${k}')">Save record</button></details>`;
     }
 
     // For billing/patient lookup, add patient search
@@ -271,51 +317,101 @@ async function show(k){
   el.classList.remove('loading');
 }
 
+async function createInvoiceForOrder(orderId){
+  try{
+    const{data,error}=await sb.rpc('create_invoice_for_order',{p_order_id:orderId});
+    if(error)throw error;
+    const invoice=Array.isArray(data)?data[0]:data;
+    say('Invoice created: '+(invoice?.invoice_number||'Success'));
+    await show('orders');
+  }catch(e){say(e.message)}
+}
+async function updateSampleStatus(orderId,status){
+  try{
+    const{data,error:userError}=await sb.auth.getUser();if(userError)throw userError;
+    const user=data.user;
+    const payload=status==='collected'?{sample_status:'collected',collected_at:new Date().toISOString(),collected_by:user.id}:{sample_status:'received',received_at:new Date().toISOString(),received_by:user.id};
+    const{error}=await sb.from('lab_orders').update(payload).eq('id',orderId);
+    if(error)throw error;
+    say('Sample status updated.');await show('orders');
+  }catch(e){say(e.message)}
+}
+async function releaseLabOrder(orderId){
+  if(!confirm('Release this report only after checking all verified results?'))return;
+  try{
+    const{error}=await sb.rpc('release_lab_order',{p_order_id:orderId});
+    if(error)throw error;
+    say('Report released to the patient portal.');await show('orders');
+  }catch(e){say(e.message)}
+}
+async function createOrderBooking(){
+  const patientId=document.getElementById('booking_patient')?.value;
+  const testIds=[...document.querySelectorAll('#booking_test_list input[type="checkbox"]:checked')].map(x=>x.value);
+  const msg=document.getElementById('booking_msg');
+  if(!patientId){msg.textContent='Select a patient.';return}
+  if(!testIds.length){msg.textContent='Select at least one test.';return}
+  msg.textContent='Creating booking...';
+  try{
+    const{data,error}=await sb.rpc('create_lab_order',{p_patient_id:patientId,p_test_ids:testIds,p_collection_type:document.getElementById('booking_collection').value});
+    if(error)throw error;
+    const row=Array.isArray(data)?data[0]:data;
+    msg.textContent='Booking created: '+(row?.order_number||'Success');
+    await show('orders');
+  }catch(e){msg.textContent=e.message||'Unable to create booking.'}
+}
+function filterBookingTests(q){
+  q=(q||'').toLowerCase();
+  document.querySelectorAll('#booking_test_list .test-choice').forEach(el=>{el.style.display=el.textContent.toLowerCase().includes(q)?'flex':'none'});
+}
+function filterBookingPatients(q){
+  q=(q||'').toLowerCase();
+  const sel=document.getElementById('booking_patient');
+  [...sel.options].forEach((o,i)=>{if(i)o.hidden=!o.dataset.search.includes(q)});
+}
+
 async function addRow(table,k){
   const af=addFieldsMap[k];if(!af)return;
   let obj={};
   af.forEach(f=>{let inp=document.getElementById('f_'+f[0]);if(inp){let v=inp.value;if(v!=='')obj[f[0]]=v}});
   if(!Object.keys(obj).length){say('Enter record details first.');return}
   try{
-    let{error}=await sb.from(table).insert(obj);
-    if(error){say(error.message);return}
+    if(table==='patient_accounts'){const{data:userData}=await sb.auth.getUser();obj.created_by=userData.user.id;}
+    if(table==='payments'){
+      const{error}=await sb.rpc('record_lab_payment',{p_invoice_id:obj.invoice_id,p_amount:Number(obj.amount),p_payment_method:obj.payment_method||''});
+      if(error)throw error;
+      say('Payment recorded and invoice balance updated.');await show(k);return;
+    }
+    const{error}=await sb.from(table).insert(obj);
+    if(error)throw error;
     say('Record saved.');await show(k);
   }catch(e){say(e.message)}
 }
 
 async function saveResult(){
-  let id=document.getElementById('f_order_test_id')?.value;
-  if(!id){say('Enter the order test row ID.');return}
-  let payload={
-    result_value:document.getElementById('f_result_value')?.value,
-    result_unit:document.getElementById('f_result_unit')?.value,
-    reference_range:document.getElementById('f_reference_range')?.value,
-    result_status:'entered',
-    result_entered_by:(await sb.auth.getUser()).data.user.id,
-    result_entered_at:new Date().toISOString()
-  };
-  if(payload.result_value)payload.result_status='entered';
-  else{say('Enter result value first.');return}
+  const id=document.getElementById('f_order_test_id')?.value;
+  const value=document.getElementById('f_result_value')?.value?.trim();
+  if(!id){say('Select the test order.');return}
+  if(!value){say('Enter result value first.');return}
   try{
-    let{error}=await sb.from('order_tests').update(payload).eq('id',id).is('verified_at',null);
-    if(error){say(error.message);return}
-    say('Result saved. Awaiting authorised verification.');await show('results');
+    const{error}=await sb.rpc('save_test_result',{
+      p_order_test_id:id,
+      p_result_value:value,
+      p_result_unit:document.getElementById('f_result_unit')?.value||null,
+      p_reference_range:document.getElementById('f_reference_range')?.value||null,
+      p_abnormal_flag:document.getElementById('f_abnormal_flag')?.value||null
+    });
+    if(error)throw error;
+    say('Result saved. Awaiting pathologist verification.');await show('results');
   }catch(e){say(e.message)}
 }
 
 async function verifyResult(){
-  let id=document.getElementById('verify_id')?.value;
-  if(!id){say('Enter order test ID to verify.');return}
-  let notes=document.getElementById('verify_notes')?.value;
+  const id=document.getElementById('verify_id')?.value;
+  if(!id){say('Select a result to verify.');return}
+  const notes=document.getElementById('verify_notes')?.value||null;
   try{
-    let{data:userData}=await sb.auth.getUser();
-    let{error}=await sb.from('order_tests').update({
-      verified_by:userData.user.id,
-      verified_at:new Date().toISOString(),
-      verification_notes:notes,
-      result_status:'verified'
-    }).eq('id',id);
-    if(error){say(error.message);return}
+    const{error}=await sb.rpc('verify_test_result',{p_order_test_id:id,p_notes:notes});
+    if(error)throw error;
     say('Result verified.');await show('results');
   }catch(e){say(e.message)}
 }
@@ -343,11 +439,19 @@ function doSearch(q){
 document.getElementById('enquiryForm').addEventListener('submit',async e=>{
   e.preventDefault();
   let f=new FormData(e.target),obj=Object.fromEntries(f.entries());
+  const messageEl=document.getElementById('enqmsg');
+  const submitButton=e.target.querySelector('button[type="submit"],button:not([type])');
+  if(submitButton){submitButton.disabled=true;submitButton.textContent='Submitting...'}
   try{
-    let{error}=await sb.from('enquiries').insert(obj);
-    document.getElementById('enqmsg').textContent=error?error.message:'Enquiry submitted.';
-    if(!error)e.target.reset();
-  }catch(er){document.getElementById('enqmsg').textContent=er.message}
+    const {data,error}=await sb.functions.invoke('public-enquiry',{body:obj});
+    if(error) throw error;
+    messageEl.textContent=data?.message||'Your enquiry has been submitted.';
+    e.target.reset();
+  }catch(er){
+    messageEl.textContent=er.message||'Unable to submit enquiry. Please call the laboratory.';
+  }finally{
+    if(submitButton){submitButton.disabled=false;submitButton.textContent='Send enquiry'}
+  }
 });
 
 sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN')boot()});

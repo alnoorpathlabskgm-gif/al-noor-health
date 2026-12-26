@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#073c70">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Patient Portal | AL NOOR PATH LABS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#17324d;background:#f3f6fa}*{box-sizing:border-box}body{margin:0}header{background:#073c70;color:#fff;padding:18px max(18px,calc((100% - 1050px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header h1{font-size:19px;margin:0}header p{margin:5px 0 0;color:#dceafa;font-size:13px}.wrap{max-width:1050px;margin:22px auto;padding:0 14px}.card{background:white;border:1px solid #e1e8f0;border-radius:14px;padding:19px;margin-bottom:15px;box-shadow:0 3px 12px #1634510b}.hidden{display:none!important}.muted{color:#64748b;font-size:13px}.login{max-width:430px;margin:55px auto}label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}button,.linkbtn{border:0;border-radius:8px;padding:11px 15px;background:#0866b2;color:white;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;margin:8px 6px 0 0}button.alt{background:#e8eef5;color:#17324d}.status{padding:11px;border-radius:8px;background:#edf5ff;margin-top:12px;font-size:14px}.bad{background:#fff0f0;color:#8c2020}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric{background:#f7f9fc;padding:14px;border-radius:10px}.metric strong{display:block;font-size:22px;margin-top:5px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px;border-bottom:1px solid #e8edf3;vertical-align:top}th{background:#f7f9fc}.report{border:1px solid #e1e8f0;border-radius:10px;padding:14px;margin:10px 0}.pill{display:inline-block;border-radius:20px;background:#e7f4ec;color:#17643a;padding:4px 9px;font-size:12px}.empty{padding:20px;text-align:center;color:#64748b}@media(max-width:520px){.card{padding:14px}header h1{font-size:17px}}
+</style>
+</head>
+<body>
+<header><div><h1>AL NOOR PATH LABS KULGAM</h1><p>Secure Patient Portal</p></div><a class="linkbtn" href="/">Home</a></header>
+<main class="wrap">
+<section id="login" class="card login">
+<h2>Patient sign in</h2><p class="muted">Sign in with the email and password registered with the laboratory.</p>
+<label>Email address</label><input id="email" type="email" autocomplete="username" required>
+<label>Password</label><input id="password" type="password" autocomplete="current-password" required>
+<button id="signIn">Sign in</button><div id="loginMsg" class="status hidden" role="status"></div>
+<p class="muted">If you do not have portal access, contact AL NOOR PATH LABS to verify and link your patient account.</p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="card">
+<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><h2 id="welcome">Welcome</h2><p id="patientCode" class="muted"></p></div><button id="signOut" class="alt">Sign out</button></div>
+<div class="grid"><div class="metric">Patient record<strong id="patientName">-</strong></div><div class="metric">Released reports<strong id="reportCount">0</strong></div><div class="metric">Lab orders<strong id="orderCount">0</strong></div></div>
+</div>
+<div class="card"><h2>My reports</h2><p class="muted">Only reports released by the laboratory appear here.</p><div id="reports"><div class="empty">Loading your reports...</div></div></div>
+<div class="card"><h2>My bookings</h2><div class="tablewrap"><table><thead><tr><th>Order number</th><th>Date</th><th>Collection</th><th>Status</th></tr></thead><tbody id="orders"></tbody></table></div></div>
+<div class="card"><h2>My invoices</h2><div id="invoices" class="muted">Loading invoices...</div></div>
+<div class="card"><h2>Request a test or home collection</h2><p class="muted">Send a request to the laboratory. The team will confirm availability and booking.</p>
+<label>Test or service</label><input id="requestService" maxlength="150" placeholder="Example: CBC, HbA1c, Home collection">
+<label>Message</label><input id="requestMessage" maxlength="1500" placeholder="Preferred date or other details">
+<button id="requestButton">Send request</button><div id="requestMsg" class="status hidden" role="status"></div>
+</div>
+</section>
+<footer class="muted" style="text-align:center;padding:18px">AL NOOR PATH LABS, Opposite District Hospital, Kulgam, Jammu & Kashmir. Keep your login credentials private.</footer>
+</main>
+<script>
+const SUPABASE_URL="https://hhybvbardnyftwdhyaxf.supabase.co";
+const SUPABASE_KEY="sb_publishable_za7tNnFIGltms7tW1grj5A_jarSVFpw";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let linkedPatientPhone="";
+const $=id=>document.getElementById(id);
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function message(id,text,bad=false){$(id).textContent=text;$(id).classList.remove("hidden");$(id).classList.toggle("bad",bad);}
+async function loadPortal(user){
+ const link=await db.from("patient_accounts").select("patient_id").eq("user_id",user.id).maybeSingle();
+ if(link.error)throw link.error;
+ if(!link.data){await db.auth.signOut();throw new Error("Your patient account is not linked yet. Please contact AL NOOR PATH LABS.");}
+ const patient=await db.from("patients").select("id,patient_code,full_name,phone").eq("id",link.data.patient_id).single();
+ if(patient.error)throw patient.error;
+ linkedPatientPhone=patient.data.phone||"";
+ const orders=await db.from("lab_orders").select("id,order_number,order_date,collection_type,sample_status,order_status,released_at").eq("patient_id",patient.data.id).order("order_date",{ascending:false}).limit(100);
+ if(orders.error)throw orders.error;
+ const invoiceResult=await db.from("invoices").select("invoice_number,invoice_date,total_amount,discount,paid_amount,due_amount,payment_status").eq("patient_id",patient.data.id).order("invoice_date",{ascending:false}).limit(50);
+ if(invoiceResult.error)throw invoiceResult.error;
+ $("invoices").innerHTML=(invoiceResult.data||[]).map(inv=>'<div class="report"><strong>'+esc(inv.invoice_number)+'</strong><p class="muted">'+esc((inv.invoice_date||"").slice(0,10))+' · '+esc(inv.payment_status||"unpaid")+'</p><div class="grid"><div>Total: ₹'+Number(inv.total_amount||0).toFixed(2)+'</div><div>Paid: ₹'+Number(inv.paid_amount||0).toFixed(2)+'</div><div>Balance: ₹'+Number(inv.due_amount||0).toFixed(2)+'</div></div></div>').join("")||'<div class="empty">No invoices found.</div>';
+ const released=(orders.data||[]).filter(o=>o.released_at);
+ const ids=released.map(o=>o.id);
+ let results=[];
+ if(ids.length){
+   const r=await db.from("order_tests").select("id,order_id,result_value,result_unit,reference_range,result_status,abnormal_flag,report_file_path,test_catalog(test_name,test_code)").in("order_id",ids).order("result_entered_at",{ascending:false});
+   if(r.error)throw r.error;
+   results=r.data||[];
+ }
+ $("welcome").textContent="Welcome, "+patient.data.full_name;
+ $("patientName").textContent=patient.data.full_name;
+ $("patientCode").textContent="Patient ID: "+patient.data.patient_code;
+ $("reportCount").textContent=released.length;
+ $("orderCount").textContent=(orders.data||[]).length;
+ $("orders").innerHTML=(orders.data||[]).map(o=>"<tr><td>"+esc(o.order_number)+"</td><td>"+esc((o.order_date||"").slice(0,10))+"</td><td>"+esc(o.collection_type||"-")+"</td><td>"+(o.released_at?'<span class="pill">Report released</span>':esc(o.order_status||"In progress"))+"</td></tr>").join("")||'<tr><td colspan="4" class="empty">No bookings found.</td></tr>';
+ const grouped=new Map();
+ results.forEach(r=>{if(!grouped.has(r.order_id))grouped.set(r.order_id,[]);grouped.get(r.order_id).push(r)});
+ const orderById=new Map(released.map(o=>[o.id,o]));
+ let html="";
+ for(const [orderId,rows] of grouped){
+   const order=orderById.get(orderId);
+   html+='<div class="report"><h3>'+esc(order?.order_number||"Lab report")+'</h3><p class="muted">Released: '+esc((order?.released_at||"").slice(0,10))+'</p><div class="tablewrap"><table><thead><tr><th>Test</th><th>Result</th><th>Unit</th><th>Reference range</th></tr></thead><tbody>';
+   for(const r of rows){html+='<tr><td>'+esc(r.test_catalog?.test_name||"Test")+'</td><td>'+esc(r.result_value||"Pending")+(r.abnormal_flag?'<br><span class="pill">'+esc(r.abnormal_flag)+'</span>':"")+'</td><td>'+esc(r.result_unit||"")+'</td><td>'+esc(r.reference_range||"")+'</td></tr>';}
+   html+='</tbody></table></div>';
+   const file=rows.find(r=>r.report_file_path)?.report_file_path;
+   if(file){const signed=await db.storage.from("lab-reports").createSignedUrl(file,120);if(!signed.error&&signed.data?.signedUrl)html+='<a class="linkbtn" target="_blank" rel="noopener" href="'+esc(signed.data.signedUrl)+'">Open PDF report</a>';}
+   html+='</div>';
+ }
+ $("reports").innerHTML=html||'<div class="empty">No released reports are available yet.</div>';
+ $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
+}
+$("signIn").onclick=async()=>{
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password){message("loginMsg","Enter your email and password.",true);return;}
+ $("signIn").disabled=true;
+ try{const auth=await db.auth.signInWithPassword({email,password});if(auth.error)throw auth.error;await loadPortal(auth.data.user);}
+ catch(e){message("loginMsg",e.message||"Unable to sign in.",true);await db.auth.signOut();}
+ finally{$("signIn").disabled=false;}
+};
+$("requestButton").onclick=async()=>{
+ const service=$("requestService").value.trim(),msg=$("requestMessage").value.trim();
+ if(!linkedPatientPhone){message("requestMsg","Please update your phone number with the laboratory before sending a request.",true);return;}
+ if(!service){message("requestMsg","Enter the test or service you need.",true);return;}
+ $("requestButton").disabled=true;
+ try{
+   const{error}=await db.functions.invoke("public-enquiry",{body:{patient_name:$("patientName").textContent,phone:linkedPatientPhone,service_requested:service,message:msg+" | Patient portal request. Patient ID: "+$("patientCode").textContent,website:""}});
+   if(error)throw error;
+   message("requestMsg","Request sent. The laboratory will contact you.");
+   $("requestService").value="";$("requestMessage").value="";
+ }catch(e){message("requestMsg",e.message||"Unable to send request.",true);}
+ finally{$("requestButton").disabled=false;}
+};
+$("signOut").onclick=async()=>{await db.auth.signOut();location.reload();};
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});}
+(async()=>{const s=await db.auth.getSession();if(s.data.session){try{await loadPortal(s.data.session.user);}catch(e){message("loginMsg",e.message,true);$("login").classList.remove("hidden");$("dashboard").classList.add("hidden");}}})();
+</script>
+</body>
+</html>
