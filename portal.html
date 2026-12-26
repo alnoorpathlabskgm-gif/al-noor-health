@@ -361,8 +361,13 @@ async function addRow(table,k){
   if(!Object.keys(obj).length){say('Enter record details first.');return}
   try{
     if(table==='patient_accounts'){const{data:userData}=await sb.auth.getUser();obj.created_by=userData.user.id;}
-    let{error}=await sb.from(table).insert(obj);
-    if(error){say(error.message);return}
+    if(table==='payments'){
+      const{error}=await sb.rpc('record_lab_payment',{p_invoice_id:obj.invoice_id,p_amount:Number(obj.amount),p_payment_method:obj.payment_method||''});
+      if(error)throw error;
+      say('Payment recorded and invoice balance updated.');await show(k);return;
+    }
+    const{error}=await sb.from(table).insert(obj);
+    if(error)throw error;
     say('Record saved.');await show(k);
   }catch(e){say(e.message)}
 }
