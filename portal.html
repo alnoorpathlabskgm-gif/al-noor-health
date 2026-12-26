@@ -235,6 +235,8 @@ async function show(k){
         el.innerHTML+='<label>Order Test ID<input id="verify_id" placeholder="Select result to verify"></label>';
         el.innerHTML+='<label>Verification Notes<input id="verify_notes" placeholder="Notes"></label>';
         el.innerHTML+='</div><button onclick="verifyResult()">Verify result</button></div>';
+        const verifyInput=document.getElementById('verify_id');
+        if(verifyInput)verifyInput.outerHTML='<select id="verify_id"><option value="">Select result to verify</option>'+pendingRows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.lab_orders?.order_number||r.order_id)+' | '+esc(r.lab_orders?.patients?.full_name||'Patient')+' | '+esc(r.test_catalog?.test_name||r.test_id)+'</option>').join('')+'</select>';
       }
       return;
     }
