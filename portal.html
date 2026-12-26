@@ -323,7 +323,7 @@ async function show(k){
     // For billing/patient lookup, add patient search
     let extra='';
     if(k==='billing'){
-      extra='<p class="muted">Patient ID should match the auth user ID or reference.</p>';
+      extra='<p class="muted">Invoice is linked to the selected registered patient. Create invoices from booked tests in the Lab Orders tab to calculate test charges automatically.</p>';
     }
 
     el.innerHTML=addHtml+renderTable(allData,displayCols)+extra+'<p class="muted">Showing up to 100 records.</p>';
