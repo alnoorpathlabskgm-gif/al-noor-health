@@ -232,6 +232,23 @@ async function show(k){
       return;
     }
 
+    if(k==='orders'){
+      const [pr,tr]=await Promise.all([
+        sb.from('patients').select('id,patient_code,full_name,phone').order('full_name').limit(1000),
+        sb.from('test_catalog').select('id,test_code,test_name,department,sample_type,price_inr,price,active,disabled').eq('active',true).eq('disabled',false).order('test_name').limit(1000)
+      ]);
+      if(pr.error||tr.error)throw (pr.error||tr.error);
+      const patients=pr.data||[],tests=tr.data||[];
+      const patientOptions=patients.map(p=>'<option value="'+esc(p.id)+'" data-search="'+esc((p.full_name+' '+p.patient_code+' '+(p.phone||'')).toLowerCase())+'">'+esc(p.patient_code)+' | '+esc(p.full_name)+' | '+esc(p.phone||'')+'</option>').join('');
+      const testOptions=tests.map(t=>'<label class="test-choice"><input type="checkbox" value="'+esc(t.id)+'"> '+esc(t.test_name)+' <span class="muted">('+esc(t.test_code)+') ₹'+Number(t.price_inr??t.price??0).toFixed(2)+'</span></label>').join('');
+      el.innerHTML='<div class="tile"><h3>New test booking</h3><div class="formgrid"><label>Search patient<input id="booking_patient_search" oninput="filterBookingPatients(this.value)" placeholder="Name, patient code or phone"></label><label>Select patient<select id="booking_patient"><option value="">Choose patient</option>'+patientOptions+'</select></label><label>Collection type<select id="booking_collection"><option value="Lab">Lab</option><option value="Home Collection">Home Collection</option><option value="Outside Collection">Outside Collection</option></select></label><label>Search tests<input id="booking_test_search" oninput="filterBookingTests(this.value)" placeholder="Test name or code"></label></div><div id="booking_test_list" class="tile">'+(testOptions||'<p class="muted">No active tests in catalogue.</p>')+'</div><button onclick="createOrderBooking()">Create booking</button><p id="booking_msg" class="muted"></p></div>';
+      const {data,error}=await sb.from('lab_orders').select('order_number,patient_id,order_date,collection_type,sample_status,order_status,patients(full_name,patient_code)').order('order_date',{ascending:false}).limit(100);
+      if(error)throw error;
+      allData=data||[];filteredData=allData;
+      el.innerHTML+=renderTable(allData.map(o=>({...o,patient:o.patients?.full_name,patient_code:o.patients?.patient_code})),['order_number','patient','patient_code','order_date','collection_type','sample_status','order_status']);
+      el.classList.remove('loading');return;
+    }
+
     const sec=sections[k];
     let table=sec.table;
     if(!table){el.innerHTML='<p class="muted">Select a module above.</p>';el.classList.remove('loading');return}
@@ -273,6 +290,31 @@ async function show(k){
     el.innerHTML=addHtml+renderTable(allData,displayCols)+extra+'<p class="muted">Showing up to 100 records.</p>';
   }catch(e){el.innerHTML='<div class="danger">'+esc(e.message)+'</div>'}
   el.classList.remove('loading');
+}
+
+async function createOrderBooking(){
+  const patientId=document.getElementById('booking_patient')?.value;
+  const testIds=[...document.querySelectorAll('#booking_test_list input[type="checkbox"]:checked')].map(x=>x.value);
+  const msg=document.getElementById('booking_msg');
+  if(!patientId){msg.textContent='Select a patient.';return}
+  if(!testIds.length){msg.textContent='Select at least one test.';return}
+  msg.textContent='Creating booking...';
+  try{
+    const{data,error}=await sb.rpc('create_lab_order',{p_patient_id:patientId,p_test_ids:testIds,p_collection_type:document.getElementById('booking_collection').value});
+    if(error)throw error;
+    const row=Array.isArray(data)?data[0]:data;
+    msg.textContent='Booking created: '+(row?.order_number||'Success');
+    await show('orders');
+  }catch(e){msg.textContent=e.message||'Unable to create booking.'}
+}
+function filterBookingTests(q){
+  q=(q||'').toLowerCase();
+  document.querySelectorAll('#booking_test_list .test-choice').forEach(el=>{el.style.display=el.textContent.toLowerCase().includes(q)?'flex':'none'});
+}
+function filterBookingPatients(q){
+  q=(q||'').toLowerCase();
+  const sel=document.getElementById('booking_patient');
+  [...sel.options].forEach((o,i)=>{if(i)o.hidden=!o.dataset.search.includes(q)});
 }
 
 async function addRow(table,k){
