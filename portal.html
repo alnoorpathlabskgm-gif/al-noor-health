@@ -153,7 +153,7 @@ async function boot(){
     const{data,error}=await sb.from('profiles').select('full_name,role').eq('id',user.id).single();
     if(error||!data){say('Access denied: no profile configured.');await sb.auth.signOut();return}
     profile=data;
-    if(!['owner','admin','technician','receptionist'].includes(profile.role)){say('Access denied: invalid role.');await sb.auth.signOut();return}
+    if(!['owner','admin','technician','receptionist','pathologist'].includes(profile.role)){say('Access denied: invalid role.');await sb.auth.signOut();return}
     document.getElementById('login').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
     document.getElementById('logout').classList.remove('hidden');
@@ -168,6 +168,7 @@ function buildNav(){
   let allowed;
   if(profile.role==='technician') allowed=['overview','patients','tests','orders','results','inventory','equipment','qc','maintenance','referrals'];
   else if(profile.role==='receptionist') allowed=['overview','patients','tests','orders','billing','payments','enquiries'];
+  else if(profile.role==='pathologist') allowed=['overview','patients','tests','orders','results'];
   else allowed=Object.keys(sections);
   document.getElementById('nav').innerHTML=allowed.map(k=>'<button class="secondary" onclick="show(\\''+k+'\\')">'+sections[k].title+'</button>').join('');
 }
@@ -220,7 +221,7 @@ async function show(k){
         // We will handle result editing via modal or inline
       }
       // Verify button for owner/admin
-      if(profile.role==='owner'||profile.role==='admin'){
+      if(profile.role==='owner'||profile.role==='admin'||profile.role==='pathologist'){
         el.innerHTML+='<div class="tile"><h3>Verify Results</h3><div class="formgrid">';
         el.innerHTML+='<label>Order Test ID<input id="verify_id" placeholder="Order test ID"></label>';
         el.innerHTML+='<label>Verification Notes<input id="verify_notes" placeholder="Notes"></label>';
