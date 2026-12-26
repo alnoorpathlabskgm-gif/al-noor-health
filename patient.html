@@ -31,6 +31,12 @@
 </div>
 <div class="card"><h2>My reports</h2><p class="muted">Only reports released by the laboratory appear here.</p><div id="reports"><div class="empty">Loading your reports...</div></div></div>
 <div class="card"><h2>My bookings</h2><div class="tablewrap"><table><thead><tr><th>Order number</th><th>Date</th><th>Collection</th><th>Status</th></tr></thead><tbody id="orders"></tbody></table></div></div>
+<div class="card"><h2>My invoices</h2><div id="invoices" class="muted">Loading invoices...</div></div>
+<div class="card"><h2>Request a test or home collection</h2><p class="muted">Send a request to the laboratory. The team will confirm availability and booking.</p>
+<label>Test or service</label><input id="requestService" maxlength="150" placeholder="Example: CBC, HbA1c, Home collection">
+<label>Message</label><input id="requestMessage" maxlength="1500" placeholder="Preferred date or other details">
+<button id="requestButton">Send request</button><div id="requestMsg" class="status hidden" role="status"></div>
+</div>
 </section>
 <footer class="muted" style="text-align:center;padding:18px">AL NOOR PATH LABS, Opposite District Hospital, Kulgam, Jammu & Kashmir. Keep your login credentials private.</footer>
 </main>
@@ -49,6 +55,9 @@ async function loadPortal(user){
  if(patient.error)throw patient.error;
  const orders=await db.from("lab_orders").select("id,order_number,order_date,collection_type,sample_status,order_status,released_at").eq("patient_id",patient.data.id).order("order_date",{ascending:false}).limit(100);
  if(orders.error)throw orders.error;
+ const invoiceResult=await db.from("invoices").select("invoice_number,invoice_date,total_amount,discount,paid_amount,due_amount,payment_status").eq("patient_id",patient.data.id).order("invoice_date",{ascending:false}).limit(50);
+ if(invoiceResult.error)throw invoiceResult.error;
+ $("invoices").innerHTML=(invoiceResult.data||[]).map(inv=>'<div class="report"><strong>'+esc(inv.invoice_number)+'</strong><p class="muted">'+esc((inv.invoice_date||"").slice(0,10))+' · '+esc(inv.payment_status||"unpaid")+'</p><div class="grid"><div>Total: ₹'+Number(inv.total_amount||0).toFixed(2)+'</div><div>Paid: ₹'+Number(inv.paid_amount||0).toFixed(2)+'</div><div>Balance: ₹'+Number(inv.due_amount||0).toFixed(2)+'</div></div></div>').join("")||'<div class="empty">No invoices found.</div>';
  const released=(orders.data||[]).filter(o=>o.released_at);
  const ids=released.map(o=>o.id);
  let results=[];
@@ -86,6 +95,18 @@ $("signIn").onclick=async()=>{
  try{const auth=await db.auth.signInWithPassword({email,password});if(auth.error)throw auth.error;await loadPortal(auth.data.user);}
  catch(e){message("loginMsg",e.message||"Unable to sign in.",true);await db.auth.signOut();}
  finally{$("signIn").disabled=false;}
+};
+$("requestButton").onclick=async()=>{
+ const service=$("requestService").value.trim(),msg=$("requestMessage").value.trim();
+ if(!service){message("requestMsg","Enter the test or service you need.",true);return;}
+ $("requestButton").disabled=true;
+ try{
+   const{error}=await db.functions.invoke("public-enquiry",{body:{patient_name:$("patientName").textContent,phone:"",service_requested:service,message:msg+" | Patient portal request. Patient ID: "+$("patientCode").textContent,website:""}});
+   if(error)throw error;
+   message("requestMsg","Request sent. The laboratory will contact you.");
+   $("requestService").value="";$("requestMessage").value="";
+ }catch(e){message("requestMsg",e.message||"Unable to send request.",true);}
+ finally{$("requestButton").disabled=false;}
 };
 $("signOut").onclick=async()=>{await db.auth.signOut();location.reload();};
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});}
