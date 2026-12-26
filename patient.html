@@ -54,7 +54,8 @@ async function loadPortal(user){
  if(!link.data){await db.auth.signOut();throw new Error("Your patient account is not linked yet. Please contact AL NOOR PATH LABS.");}
  const patient=await db.from("patients").select("id,patient_code,full_name,phone").eq("id",link.data.patient_id).single();
  if(patient.error)throw patient.error;
- linkedPatientPhone=patient.data.phone||"";\n const orders=await db.from("lab_orders").select("id,order_number,order_date,collection_type,sample_status,order_status,released_at").eq("patient_id",patient.data.id).order("order_date",{ascending:false}).limit(100);
+ linkedPatientPhone=patient.data.phone||"";
+ const orders=await db.from("lab_orders").select("id,order_number,order_date,collection_type,sample_status,order_status,released_at").eq("patient_id",patient.data.id).order("order_date",{ascending:false}).limit(100);
  if(orders.error)throw orders.error;
  const invoiceResult=await db.from("invoices").select("invoice_number,invoice_date,total_amount,discount,paid_amount,due_amount,payment_status").eq("patient_id",patient.data.id).order("invoice_date",{ascending:false}).limit(50);
  if(invoiceResult.error)throw invoiceResult.error;
