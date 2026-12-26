@@ -205,7 +205,7 @@ async function show(k){
       let addHtml='';
       if(profile.role==='owner'||profile.role==='admin'||profile.role==='technician'){
         addHtml='<details class="tile"><summary>Enter Result</summary><div class="formgrid">';
-        addHtml+='<label>Order Test ID<input id="f_order_test_id" placeholder="Order test row ID"></label>';
+        addHtml+='<label>Order Test ID<input id="f_order_test_id" placeholder="Select pending test"></label>';
         addHtml+='<label>Result Value<input id="f_result_value" placeholder="Result value"></label>';
         addHtml+='<label>Unit<input id="f_result_unit" placeholder="Unit"></label>';
         addHtml+='<label>Reference Range<input id="f_reference_range" placeholder="Reference range"></label>';
@@ -216,6 +216,12 @@ async function show(k){
       let{data,error}=await sb.from('order_tests').select('id,order_id,test_id,result_value,result_unit,reference_range,result_status,verified_at,result_entered_at,verification_notes,lab_orders(order_number,patients(full_name,patient_code)),test_catalog(test_name)').order('id',{ascending:false}).limit(100);
       if(error){el.innerHTML+='<div class="danger">'+esc(error.message)+'</div>';el.classList.remove('loading');return}
       allData=data||[];filteredData=allData;
+      const pendingRows=allData.filter(r=>!r.verified_at);
+      const resultOptions=pendingRows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.lab_orders?.order_number||r.order_id)+' | '+esc(r.lab_orders?.patients?.full_name||'Patient')+' | '+esc(r.test_catalog?.test_name||r.test_id)+'</option>').join('');
+      const resultSelect=document.getElementById('f_order_test_id');
+      if(resultSelect)resultSelect.outerHTML='<select id="f_order_test_id"><option value="">Select pending test</option>'+resultOptions+'</select>';
+      const verifyInput=document.getElementById('verify_id');
+      if(verifyInput)verifyInput.outerHTML='<select id="verify_id"><option value="">Select result to verify</option>'+resultOptions+'</select>';
       el.innerHTML+=renderTable(allData.map(r=>({...r,order_number:r.lab_orders?.order_number,patient:r.lab_orders?.patients?.full_name,test:r.test_catalog?.test_name})),['order_number','patient','test','result_value','result_unit','reference_range','result_status','verified_at']);
       el.innerHTML+='<p class="muted">Showing up to 100 records.</p>';
       el.classList.remove('loading');
@@ -226,7 +232,7 @@ async function show(k){
       // Verify button for owner/admin
       if(profile.role==='owner'||profile.role==='admin'||profile.role==='pathologist'){
         el.innerHTML+='<div class="tile"><h3>Verify Results</h3><div class="formgrid">';
-        el.innerHTML+='<label>Order Test ID<input id="verify_id" placeholder="Order test ID"></label>';
+        el.innerHTML+='<label>Order Test ID<input id="verify_id" placeholder="Select result to verify"></label>';
         el.innerHTML+='<label>Verification Notes<input id="verify_notes" placeholder="Notes"></label>';
         el.innerHTML+='</div><button onclick="verifyResult()">Verify result</button></div>';
       }
