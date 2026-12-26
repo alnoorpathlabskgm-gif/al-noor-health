@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#073c70">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Patient Portal | AL NOOR PATH LABS</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0"></script>
 <style>
@@ -84,6 +88,7 @@ $("signIn").onclick=async()=>{
  finally{$("signIn").disabled=false;}
 };
 $("signOut").onclick=async()=>{await db.auth.signOut();location.reload();};
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});}
 (async()=>{const s=await db.auth.getSession();if(s.data.session){try{await loadPortal(s.data.session.user);}catch(e){message("loginMsg",e.message,true);$("login").classList.remove("hidden");$("dashboard").classList.add("hidden");}}})();
 </script>
 </body>
