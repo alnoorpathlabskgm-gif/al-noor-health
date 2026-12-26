@@ -100,6 +100,7 @@ $("signIn").onclick=async()=>{
 };
 $("requestButton").onclick=async()=>{
  const service=$("requestService").value.trim(),msg=$("requestMessage").value.trim();
+ if(!linkedPatientPhone){message("requestMsg","Please update your phone number with the laboratory before sending a request.",true);return;}
  if(!service){message("requestMsg","Enter the test or service you need.",true);return;}
  $("requestButton").disabled=true;
  try{
