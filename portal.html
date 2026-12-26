@@ -173,7 +173,7 @@ function buildNav(){
   else if(profile.role==='pathologist') allowed=['overview','patients','tests','orders','results'];
   else if(profile.role==='owner'||profile.role==='admin') allowed=Object.keys(sections);
   else allowed=Object.keys(sections);
-  document.getElementById('nav').innerHTML=allowed.map(k=>'<button class="secondary" onclick="show(\\''+k+'\\')">'+sections[k].title+'</button>').join('');
+  document.getElementById('nav').innerHTML=allowed.map(k=>`<button class="secondary" onclick="show('${k}')">${sections[k].title}</button>`).join('');
 }
 
 function refreshCurrent(){if(current)show(current)}
@@ -258,9 +258,9 @@ async function show(k){
       let orderHtml='<div class="tablewrap"><table><thead><tr><th>Order</th><th>Patient</th><th>Date</th><th>Collection</th><th>Sample status</th><th>Order status</th><th>Actions</th></tr></thead><tbody>';
       allData.forEach(o=>{
         let actions='';
-        if(profile.role!=='pathologist'&&o.sample_status==='registered')actions+='<button class="secondary" onclick="updateSampleStatus(\\''+o.id+'\\',\\'collected\\')">Mark collected</button>';
-        if(profile.role!=='pathologist'&&o.sample_status==='collected')actions+='<button class="secondary" onclick="updateSampleStatus(\\''+o.id+'\\',\\'received\\')">Mark received</button>';
-        if((profile.role==='owner'||profile.role==='admin')&&!o.released_at)actions+='<button class="success" onclick="releaseLabOrder(\\''+o.id+'\\')">Release report</button>';
+        if(profile.role!=='pathologist'&&o.sample_status==='registered')actions+=`<button class="secondary" onclick="updateSampleStatus('${o.id}','collected')">Mark collected</button>`;
+        if(profile.role!=='pathologist'&&o.sample_status==='collected')actions+=`<button class="secondary" onclick="updateSampleStatus('${o.id}','received')">Mark received</button>`;
+        if((profile.role==='owner'||profile.role==='admin')&&!o.released_at)actions+=`<button class="success" onclick="releaseLabOrder('${o.id}')">Release report</button>`;
         orderHtml+='<tr><td>'+esc(o.order_number)+'</td><td>'+esc(o.patients?.full_name)+' ('+esc(o.patients?.patient_code)+')</td><td>'+esc((o.order_date||'').slice(0,16).replace('T',' '))+'</td><td>'+esc(o.collection_type)+'</td><td>'+esc(o.sample_status)+'</td><td>'+esc(o.released_at?'released':o.order_status)+'</td><td>'+actions+'</td></tr>';
       });
       orderHtml+='</tbody></table></div>';
