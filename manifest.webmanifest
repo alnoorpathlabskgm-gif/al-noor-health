@@ -1,0 +1,13 @@
+{
+  "name": "AL NOOR PATH LABS Patient Portal",
+  "short_name": "Al Noor Patient",
+  "description": "Secure patient reports and booking status for AL NOOR PATH LABS Kulgam.",
+  "start_url": "/patient.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fa",
+  "theme_color": "#073c70",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
