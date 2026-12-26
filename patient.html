@@ -43,7 +43,8 @@
 <script>
 const SUPABASE_URL="https://hhybvbardnyftwdhyaxf.supabase.co";
 const SUPABASE_KEY="sb_publishable_za7tNnFIGltms7tW1grj5A_jarSVFpw";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);\nlet linkedPatientPhone="";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let linkedPatientPhone="";
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function message(id,text,bad=false){$(id).textContent=text;$(id).classList.remove("hidden");$(id).classList.toggle("bad",bad);}
