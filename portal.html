@@ -291,13 +291,25 @@ async function show(k){
     let displayCols=cols.filter(c=>c!=='id'||cols.length<=5);
     if(displayCols.length===0)displayCols=cols;
 
-    // Build add form
+    // Build add form with linked patient and invoice selectors.
+    let lookupOptions={};
+    if(k==='billing'){
+      const{data:patientOptions,error:patientError}=await sb.from('patients').select('id,patient_code,full_name').order('full_name').limit(1000);
+      if(patientError)throw patientError;
+      lookupOptions.patient_id='<option value="">Select patient</option>'+(patientOptions||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.patient_code)+' | '+esc(p.full_name)+'</option>').join('');
+    }
+    if(k==='payments'){
+      const{data:invoiceOptions,error:invoiceError}=await sb.from('invoices').select('id,invoice_number,due_amount').gt('due_amount',0).order('invoice_date',{ascending:false}).limit(1000);
+      if(invoiceError)throw invoiceError;
+      lookupOptions.invoice_id='<option value="">Select unpaid invoice</option>'+(invoiceOptions||[]).map(v=>'<option value="'+esc(v.id)+'">'+esc(v.invoice_number)+' | Balance ₹'+Number(v.due_amount||0).toFixed(2)+'</option>').join('');
+    }
     let addHtml='';
     const af=addFieldsMap[k];
     if(af && (profile.role==='owner'||profile.role==='admin'||profile.role==='technician'||profile.role==='receptionist')){
       addHtml='<details class="tile"><summary>Add new record</summary><div class="formgrid" id="newform">';
       af.forEach(f=>{
-        if(f[1]==='Gender')addHtml+='<label>'+f[1]+'<select id="f_'+f[0]+'"><option value="">Select</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></label>';
+        if(lookupOptions[f[0]])addHtml+='<label>'+f[1]+'<select id="f_'+f[0]+'">'+lookupOptions[f[0]]+'</select></label>';
+        else if(f[1]==='Gender')addHtml+='<label>'+f[1]+'<select id="f_'+f[0]+'"><option value="">Select</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></label>';
         else if(f[1].includes('Date')||f[1].includes('Expiry')||f[1].includes('Dispatch')||f[1].includes('Installation'))
           addHtml+='<label>'+f[1]+'<input id="f_'+f[0]+'" type="date"></label>';
         else if(f[1].includes('Status'))
