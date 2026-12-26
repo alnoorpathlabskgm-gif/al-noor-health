@@ -297,7 +297,7 @@ async function show(k){
         else
           addHtml+='<label>'+f[1]+'<input id="f_'+f[0]+'" placeholder="'+f[0]+'"></label>';
       });
-      addHtml+='</div><button onclick="addRow(\''+table+'\',\''+k+'\')">Save record</button></details>';
+      addHtml+=`</div><button onclick="addRow('${table}','${k}')">Save record</button></details>`;
     }
 
     // For billing/patient lookup, add patient search
