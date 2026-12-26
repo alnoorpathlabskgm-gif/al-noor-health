@@ -209,6 +209,7 @@ async function show(k){
         addHtml+='<label>Result Value<input id="f_result_value" placeholder="Result value"></label>';
         addHtml+='<label>Unit<input id="f_result_unit" placeholder="Unit"></label>';
         addHtml+='<label>Reference Range<input id="f_reference_range" placeholder="Reference range"></label>';
+        addHtml+='<label>Abnormal Flag<input id="f_abnormal_flag" placeholder="H, L, Critical or blank"></label>';
         addHtml+='</div><button onclick="saveResult()">Save result</button></details>';
       }
       el.innerHTML=addHtml+'<p class="muted">Enter or update result values for existing order tests.</p>';
@@ -251,10 +252,19 @@ async function show(k){
       const patientOptions=patients.map(p=>'<option value="'+esc(p.id)+'" data-search="'+esc((p.full_name+' '+p.patient_code+' '+(p.phone||'')).toLowerCase())+'">'+esc(p.patient_code)+' | '+esc(p.full_name)+' | '+esc(p.phone||'')+'</option>').join('');
       const testOptions=tests.map(t=>'<label class="test-choice"><input type="checkbox" value="'+esc(t.id)+'"> '+esc(t.test_name)+' <span class="muted">('+esc(t.test_code)+') ₹'+Number(t.price_inr??t.price??0).toFixed(2)+'</span></label>').join('');
       el.innerHTML='<div class="tile"><h3>New test booking</h3><div class="formgrid"><label>Search patient<input id="booking_patient_search" oninput="filterBookingPatients(this.value)" placeholder="Name, patient code or phone"></label><label>Select patient<select id="booking_patient"><option value="">Choose patient</option>'+patientOptions+'</select></label><label>Collection type<select id="booking_collection"><option value="Lab">Lab</option><option value="Home Collection">Home Collection</option><option value="Outside Collection">Outside Collection</option></select></label><label>Search tests<input id="booking_test_search" oninput="filterBookingTests(this.value)" placeholder="Test name or code"></label></div><div id="booking_test_list" class="tile">'+(testOptions||'<p class="muted">No active tests in catalogue.</p>')+'</div><button onclick="createOrderBooking()">Create booking</button><p id="booking_msg" class="muted"></p></div>';
-      const {data,error}=await sb.from('lab_orders').select('order_number,patient_id,order_date,collection_type,sample_status,order_status,patients(full_name,patient_code)').order('order_date',{ascending:false}).limit(100);
+      const {data,error}=await sb.from('lab_orders').select('id,order_number,patient_id,order_date,collection_type,sample_status,order_status,released_at,patients(full_name,patient_code)').order('order_date',{ascending:false}).limit(100);
       if(error)throw error;
       allData=data||[];filteredData=allData;
-      el.innerHTML+=renderTable(allData.map(o=>({...o,patient:o.patients?.full_name,patient_code:o.patients?.patient_code})),['order_number','patient','patient_code','order_date','collection_type','sample_status','order_status']);
+      let orderHtml='<div class="tablewrap"><table><thead><tr><th>Order</th><th>Patient</th><th>Date</th><th>Collection</th><th>Sample status</th><th>Order status</th><th>Actions</th></tr></thead><tbody>';
+      allData.forEach(o=>{
+        let actions='';
+        if(o.sample_status==='registered')actions+='<button class="secondary" onclick="updateSampleStatus(\\''+o.id+'\\',\\'collected\\')">Mark collected</button>';
+        if(o.sample_status==='collected')actions+='<button class="secondary" onclick="updateSampleStatus(\\''+o.id+'\\',\\'received\\')">Mark received</button>';
+        if((profile.role==='owner'||profile.role==='admin')&&!o.released_at)actions+='<button class="success" onclick="releaseLabOrder(\\''+o.id+'\\')">Release report</button>';
+        orderHtml+='<tr><td>'+esc(o.order_number)+'</td><td>'+esc(o.patients?.full_name)+' ('+esc(o.patients?.patient_code)+')</td><td>'+esc((o.order_date||'').slice(0,16).replace('T',' '))+'</td><td>'+esc(o.collection_type)+'</td><td>'+esc(o.sample_status)+'</td><td>'+esc(o.released_at?'released':o.order_status)+'</td><td>'+actions+'</td></tr>';
+      });
+      orderHtml+='</tbody></table></div>';
+      el.innerHTML+=orderHtml;
       el.classList.remove('loading');return;
     }
 
@@ -301,6 +311,24 @@ async function show(k){
   el.classList.remove('loading');
 }
 
+async function updateSampleStatus(orderId,status){
+  try{
+    const{data,error:userError}=await sb.auth.getUser();if(userError)throw userError;
+    const user=data.user;
+    const payload=status==='collected'?{sample_status:'collected',collected_at:new Date().toISOString(),collected_by:user.id}:{sample_status:'received',received_at:new Date().toISOString(),received_by:user.id};
+    const{error}=await sb.from('lab_orders').update(payload).eq('id',orderId);
+    if(error)throw error;
+    say('Sample status updated.');await show('orders');
+  }catch(e){say(e.message)}
+}
+async function releaseLabOrder(orderId){
+  if(!confirm('Release this report only after checking all verified results?'))return;
+  try{
+    const{error}=await sb.rpc('release_lab_order',{p_order_id:orderId});
+    if(error)throw error;
+    say('Report released to the patient portal.');await show('orders');
+  }catch(e){say(e.message)}
+}
 async function createOrderBooking(){
   const patientId=document.getElementById('booking_patient')?.value;
   const testIds=[...document.querySelectorAll('#booking_test_list input[type="checkbox"]:checked')].map(x=>x.value);
@@ -340,38 +368,30 @@ async function addRow(table,k){
 }
 
 async function saveResult(){
-  let id=document.getElementById('f_order_test_id')?.value;
-  if(!id){say('Enter the order test row ID.');return}
-  let payload={
-    result_value:document.getElementById('f_result_value')?.value,
-    result_unit:document.getElementById('f_result_unit')?.value,
-    reference_range:document.getElementById('f_reference_range')?.value,
-    result_status:'entered',
-    result_entered_by:(await sb.auth.getUser()).data.user.id,
-    result_entered_at:new Date().toISOString()
-  };
-  if(payload.result_value)payload.result_status='entered';
-  else{say('Enter result value first.');return}
+  const id=document.getElementById('f_order_test_id')?.value;
+  const value=document.getElementById('f_result_value')?.value?.trim();
+  if(!id){say('Select the test order.');return}
+  if(!value){say('Enter result value first.');return}
   try{
-    let{error}=await sb.from('order_tests').update(payload).eq('id',id).is('verified_at',null);
-    if(error){say(error.message);return}
-    say('Result saved. Awaiting authorised verification.');await show('results');
+    const{error}=await sb.rpc('save_test_result',{
+      p_order_test_id:id,
+      p_result_value:value,
+      p_result_unit:document.getElementById('f_result_unit')?.value||null,
+      p_reference_range:document.getElementById('f_reference_range')?.value||null,
+      p_abnormal_flag:document.getElementById('f_abnormal_flag')?.value||null
+    });
+    if(error)throw error;
+    say('Result saved. Awaiting pathologist verification.');await show('results');
   }catch(e){say(e.message)}
 }
 
 async function verifyResult(){
-  let id=document.getElementById('verify_id')?.value;
-  if(!id){say('Enter order test ID to verify.');return}
-  let notes=document.getElementById('verify_notes')?.value;
+  const id=document.getElementById('verify_id')?.value;
+  if(!id){say('Select a result to verify.');return}
+  const notes=document.getElementById('verify_notes')?.value||null;
   try{
-    let{data:userData}=await sb.auth.getUser();
-    let{error}=await sb.from('order_tests').update({
-      verified_by:userData.user.id,
-      verified_at:new Date().toISOString(),
-      verification_notes:notes,
-      result_status:'verified'
-    }).eq('id',id);
-    if(error){say(error.message);return}
+    const{error}=await sb.rpc('verify_test_result',{p_order_test_id:id,p_notes:notes});
+    if(error)throw error;
     say('Result verified.');await show('results');
   }catch(e){say(e.message)}
 }
