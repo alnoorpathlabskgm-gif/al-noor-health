@@ -279,7 +279,9 @@ async function show(k){
     if(!table){el.innerHTML='<p class="muted">Select a module above.</p>';el.classList.remove('loading');return}
 
     // For lab_orders, select with patient data joined
-    let query=sb.from(table).select('*').order('created_at',{ascending:false}).limit(100);
+    const sortColumn={patients:'created_at',test_catalog:'test_name',invoices:'invoice_date',payments:'payment_date',inventory:'created_at',equipment:'equipment_name',qc_records:'qc_date',maintenance_logs:'service_date',referrals:'dispatch_date',enquiries:'created_at',patient_accounts:'created_at'}[table]||'id';
+    const sortAscending=table==='test_catalog'||table==='equipment';
+    let query=sb.from(table).select('*').order(sortColumn,{ascending:sortAscending}).limit(100);
     let{data,error}=await query;
     if(error){el.innerHTML+='<div class="danger">'+esc(error.message)+'</div>';el.classList.remove('loading');return}
     allData=data||[];filteredData=allData;
